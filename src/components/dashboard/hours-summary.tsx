@@ -23,7 +23,7 @@ const db = {
     },
 };
 
-export const HoursSummary = ({ project }: { project: Project | null }) => {
+export const HoursSummary = ({ project }: { project: Project }) => {
     const [users, setUsers] = useState<User[]>([]);
 
     useEffect(() => {
@@ -40,8 +40,6 @@ export const HoursSummary = ({ project }: { project: Project | null }) => {
             return acc;
         }, {} as Record<string, string>);
     }, [users]);
-    
-    if (!project) return null;
 
     const totalActualHours = project.timeLogs?.reduce((sum, log) => sum + log.hours, 0) || 0;
     

@@ -176,7 +176,7 @@ export const DashboardContent = ({ projects, onProjectClick, onSortChange, sortB
                     <DialogTitle>Hours Summary for {summaryProject?.projectNumber}</DialogTitle>
                     <DialogDescription>A comparison of projected vs. actual hours logged.</DialogDescription>
                 </DialogHeader>
-                <HoursSummary project={summaryProject} />
+                {summaryProject && <HoursSummary project={summaryProject} />}
             </DialogContent>
         </Dialog>
 
