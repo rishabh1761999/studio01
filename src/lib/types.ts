@@ -8,7 +8,7 @@ export const ActivityStatusSchema = z.enum(['TODO', 'IN_PROGRESS', 'DONE']);
 export type ActivityStatus = z.infer<typeof ActivityStatusSchema>;
 
 const dateSchema = z.any().transform((val) => {
-    if (!val) return new Date(); // Return current date if val is null or undefined
+    if (!val) return undefined;
     if (val instanceof Date) return val;
     if (typeof val === 'string' || typeof val === 'number') {
       const date = new Date(val);
@@ -16,7 +16,7 @@ const dateSchema = z.any().transform((val) => {
     }
     if (val && val.toDate) return val.toDate(); // Firestore Timestamp
     if (val && val.seconds) return new Date(val.seconds * 1000); // Firestore Timestamp from JSON
-    return new Date(); // Fallback for any other case
+    return undefined;
 });
 
 
@@ -72,7 +72,7 @@ const ProjectStatusSchema = z.enum(['NOT_STARTED', 'ACTIVE', 'ON_HOLD', 'COMPLET
 export const ProjectSchema = z.object({
   id: z.string(),
   projectNumber: z.string().min(1, "Project Number is required"),
-  name: z.string(),
+  name: z.string().optional(),
   description: z.string().min(1, "Description is required"),
   clientName: z.string().min(1, "Client Name is required"),
   startDate: dateSchema.optional(),

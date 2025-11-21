@@ -36,10 +36,8 @@ const defaultActivity = {
   isCritical: false 
 };
 
-const defaultNewProject: Project = {
-  id: '',
+const defaultNewProject: Partial<Project> = {
   projectNumber: `PROJ-${Math.floor(1000 + Math.random() * 9000)}`,
-  name: "",
   description: '',
   clientName: '',
   startDate: new Date(),
@@ -88,8 +86,8 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
   const form = useForm<Project>({
     resolver: zodResolver(ProjectSchema),
     defaultValues: project?.id 
-      ? { ...defaultNewProject, ...project, startDate: project.startDate ? new Date(project.startDate) : new Date() }
-      : { ...defaultNewProject, id: uuidv4() },
+      ? project
+      : { ...defaultNewProject, id: uuidv4() } as Project,
   });
 
   const { fields: activityFields, append: appendActivity, remove: removeActivity } = useFieldArray({
@@ -106,28 +104,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
 
   const onSubmit = async (data: Project) => {
     try {
-        data.name = data.description.substring(0, 20) + '...';
-        
-        // This is the robust serialization step, similar to what Zoho would do.
-        // It creates a clean data object and ensures all dates are in the correct string format for Firestore.
-        const dataToSave = {
-          ...data,
-          startDate: data.startDate instanceof Date ? data.startDate.toISOString() : new Date().toISOString(),
-          activities: (data.activities || []).map(activity => ({
-            ...activity,
-            currentDueDate: activity.currentDueDate instanceof Date ? activity.currentDueDate.toISOString() : new Date().toISOString(),
-            originalDueDate: activity.originalDueDate instanceof Date ? activity.originalDueDate.toISOString() : undefined,
-            actualDate: activity.actualDate instanceof Date ? activity.actualDate.toISOString() : undefined,
-            dateRevisionHistory: (activity.dateRevisionHistory || []).map(revision => ({
-                ...revision,
-                previousDate: revision.previousDate instanceof Date ? revision.previousDate.toISOString() : new Date().toISOString(),
-                newDate: revision.newDate instanceof Date ? revision.newDate.toISOString() : new Date().toISOString(),
-                changedOn: revision.changedOn instanceof Date ? revision.changedOn.toISOString() : new Date().toISOString(),
-            }))
-          }))
-        };
-        
-        await db.saveProject(dataToSave as Project);
+        await db.saveProject(data);
         toast({ title: `Project ${project?.id ? 'updated' : 'created'}.`});
         onSave();
     } catch(error) {
@@ -228,7 +205,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                               <FormItem>
                               <FormLabel>PO Amount</FormLabel>
                               <FormControl>
-                                  <Input type="number" {...field} />
+                                  <Input type="number" {...field} onChange={e => field.onChange(parseFloat(e.target.value))} />
                               </FormControl>
                               <FormMessage />
                               </FormItem>
@@ -245,7 +222,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                           <FormItem>
                           <FormLabel>Projected Hours</FormLabel>
                           <FormControl>
-                              <Input type="number" {...field} />
+                              <Input type="number" {...field} onChange={e => field.onChange(parseFloat(e.target.value))} />
                           </FormControl>
                           <FormMessage />
                           </FormItem>
@@ -352,7 +329,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                           render={({ field }) => (
                               <FormItem>
                               <FormLabel>Allotted (hrs)</FormLabel>
-                              <FormControl><Input type="number" {...field} /></FormControl>
+                              <FormControl><Input type="number" {...field} onChange={e => field.onChange(parseFloat(e.target.value))} /></FormControl>
                               <FormMessage />
                               </FormItem>
                           )}
@@ -408,7 +385,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                             render={({ field }) => (
                                 <FormItem>
                                 <FormLabel>Amount</FormLabel>
-                                <FormControl><Input type="number" {...field} /></FormControl>
+                                <FormControl><Input type="number" {...field} onChange={e => field.onChange(parseFloat(e.target.value))} /></FormControl>
                                 <FormMessage />
                                 </FormItem>
                             )}
