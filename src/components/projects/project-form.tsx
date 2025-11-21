@@ -68,20 +68,6 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
   const canViewFinancials = user?.permissions.canViewFinancials;
   const canManageActivities = user?.permissions.canManageActivities;
 
-  useEffect(() => {
-    const fetchData = async () => {
-        if (canManageProjectCore) {
-            const vendorList = await db.getVendors();
-            setVendors(vendorList);
-        }
-        if (canManageActivities) {
-            const userList = await db.getAllUsers();
-            setUsers(userList);
-        }
-    };
-    fetchData();
-  }, [canManageProjectCore, canManageActivities]);
-
   const form = useForm<Project>({
     resolver: zodResolver(ProjectSchema),
     defaultValues: project?.id 
@@ -101,6 +87,16 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
         }
       : { ...defaultNewProject, id: uuidv4() },
   });
+  
+  useEffect(() => {
+    const fetchData = async () => {
+        const vendorList = await db.getVendors();
+        setVendors(vendorList);
+        const userList = await db.getAllUsers();
+        setUsers(userList);
+    };
+    fetchData();
+  }, []);
 
   const { fields: activityFields, append: appendActivity, remove: removeActivity } = useFieldArray({
     control: form.control,
@@ -128,7 +124,6 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-8">
-        {canManageProjectCore && (
           <div>
               <h2 className="text-xl font-semibold mb-4">Project Details</h2>
               <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
@@ -139,7 +134,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                           <FormItem>
                           <FormLabel>Project Number</FormLabel>
                           <FormControl>
-                              <Input {...field} />
+                              <Input {...field} readOnly={!canManageProjectCore} />
                           </FormControl>
                           <FormMessage />
                           </FormItem>
@@ -151,7 +146,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                       render={({ field }) => (
                           <FormItem>
                           <FormLabel>Client Name</FormLabel>
-                          <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <Select onValueChange={field.onChange} defaultValue={field.value} disabled={!canManageProjectCore}>
                               <FormControl>
                               <SelectTrigger>
                                   <SelectValue placeholder="Select a client..." />
@@ -176,7 +171,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                           <FormItem>
                           <FormLabel>Project Description</FormLabel>
                           <FormControl>
-                              <Textarea {...field} />
+                              <Textarea {...field} readOnly={!canManageProjectCore} />
                           </FormControl>
                           <FormMessage />
                           </FormItem>
@@ -190,7 +185,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                       render={({ field }) => (
                           <FormItem className="flex flex-col">
                               <FormLabel>Start Date</FormLabel>
-                              <DateField value={field.value} onChange={field.onChange} />
+                              <DateField value={field.value} onChange={field.onChange} disabled={!canManageProjectCore} />
                               <FormMessage />
                           </FormItem>
                       )}
@@ -204,7 +199,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                               <FormItem>
                               <FormLabel>PO Number</FormLabel>
                               <FormControl>
-                                  <Input {...field} />
+                                  <Input {...field} readOnly={!canManageProjectCore} />
                               </FormControl>
                               <FormMessage />
                               </FormItem>
@@ -217,7 +212,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                               <FormItem>
                               <FormLabel>PO Amount</FormLabel>
                               <FormControl>
-                                  <Input type="number" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} />
+                                  <Input type="number" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} readOnly={!canManageProjectCore} />
                               </FormControl>
                               <FormMessage />
                               </FormItem>
@@ -234,7 +229,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                           <FormItem>
                           <FormLabel>Projected Hours</FormLabel>
                           <FormControl>
-                              <Input type="number" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} />
+                              <Input type="number" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} readOnly={!canManageProjectCore} />
                           </FormControl>
                           <FormMessage />
                           </FormItem>
@@ -246,7 +241,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                       render={({ field }) => (
                           <FormItem>
                           <FormLabel>Currency</FormLabel>
-                          <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <Select onValueChange={field.onChange} defaultValue={field.value} disabled={!canManageProjectCore}>
                               <FormControl>
                               <SelectTrigger>
                                   <SelectValue placeholder="Select currency" />
@@ -267,7 +262,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                       render={({ field }) => (
                           <FormItem>
                           <FormLabel>Priority</FormLabel>
-                          <Select onValueChange={field.onChange} defaultValue={field.value}>
+                          <Select onValueChange={field.onChange} defaultValue={field.value} disabled={!canManageProjectCore}>
                               <FormControl>
                               <SelectTrigger>
                                   <SelectValue placeholder="Set priority" />
@@ -285,9 +280,8 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                       />
               </div>
           </div>
-        )}
 
-        {(canManageProjectCore && canManageActivities) && <Separator />}
+        {((canManageProjectCore && canManageActivities) || canManageActivities) && <Separator />}
 
         {canManageActivities && (
           <div>
@@ -374,7 +368,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
             <div>
                 <div className="flex items-center justify-between mb-4">
                     <h2 className="text-xl font-semibold">Payment Milestones</h2>
-                     <Button type="button" variant="outline" onClick={() => appendMilestone({ id: uuidv4(), title: '', amount: 0, linkedActivityIds: [] })}>
+                     <Button type="button" variant="outline" onClick={() => appendMilestone({ id: uuidv4(), title: '', amount: 0, linkedActivityIds: [] })} disabled={!canManageProjectCore}>
                         <PlusCircle className="mr-2 h-4 w-4" /> Add Milestone
                     </Button>
                 </div>
@@ -386,7 +380,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                             render={({ field }) => (
                                 <FormItem>
                                 <FormLabel>Milestone Title</FormLabel>
-                                <FormControl><Input {...field} /></FormControl>
+                                <FormControl><Input {...field} readOnly={!canManageProjectCore}/></FormControl>
                                 <FormMessage />
                                 </FormItem>
                             )}
@@ -397,7 +391,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                             render={({ field }) => (
                                 <FormItem>
                                 <FormLabel>Amount</FormLabel>
-                                <FormControl><Input type="number" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} /></FormControl>
+                                <FormControl><Input type="number" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} readOnly={!canManageProjectCore} /></FormControl>
                                 <FormMessage />
                                 </FormItem>
                             )}
@@ -408,7 +402,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                             render={({ field }) => (
                                 <FormItem>
                                 <FormLabel>Link to Activity</FormLabel>
-                                <Select onValueChange={(value) => field.onChange([value])} defaultValue={field.value?.[0]}>
+                                <Select onValueChange={(value) => field.onChange([value])} defaultValue={field.value?.[0]} disabled={!canManageProjectCore}>
                                     <FormControl>
                                     <SelectTrigger>
                                         <SelectValue placeholder="Select an activity..." />
@@ -424,7 +418,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                                 </FormItem>
                             )}
                         />
-                         <Button type="button" variant="ghost" size="icon" className="md:mt-8" onClick={() => removeMilestone(index)}>
+                         <Button type="button" variant="ghost" size="icon" className="md:mt-8" onClick={() => removeMilestone(index)} disabled={!canManageProjectCore}>
                             <Trash2 className="h-4 w-4 text-destructive" />
                         </Button>
                     </div>
