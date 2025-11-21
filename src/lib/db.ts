@@ -2,6 +2,33 @@
 import { getFirestore, collection, getDocs, doc, setDoc, deleteDoc, getDoc, writeBatch } from 'firebase/firestore';
 import type { User, Project, Vendor } from './types';
 
+
+function sanitizeDataForFirestore(data: any): any {
+  if (data === undefined) {
+    return null;
+  }
+  if (Array.isArray(data)) {
+    return data.map(item => sanitizeDataForFirestore(item));
+  }
+  if (data !== null && typeof data === 'object' && !(data instanceof Date) && typeof data.toDate !== 'function') {
+    const newData: { [key: string]: any } = {};
+    for (const key in data) {
+      if (Object.prototype.hasOwnProperty.call(data, key)) {
+        const value = data[key];
+        // Keep the value if it's not undefined, otherwise it will be omitted.
+        // Or convert undefined to null if you prefer
+        if (value !== undefined) {
+          newData[key] = sanitizeDataForFirestore(value);
+        } else {
+          newData[key] = null;
+        }
+      }
+    }
+    return newData;
+  }
+  return data;
+}
+
 export const db = {
     // USER-related functions
     getUserById: async (userId: string): Promise<User | null> => {
@@ -41,7 +68,8 @@ export const db = {
 
         const batch = writeBatch(firestore);
         const userRef = doc(firestore, 'users', user.id);
-        batch.set(userRef, user, { merge: true });
+        const cleanUser = sanitizeDataForFirestore(user);
+        batch.set(userRef, cleanUser, { merge: true });
 
         const adminRoleRef = doc(firestore, 'roles_admin', user.id);
         if (user.role === 'Admin') {
@@ -67,7 +95,8 @@ export const db = {
     // PROJECT-related functions (example)
     saveProject: async (project: Project) => {
         const firestore = getFirestore();
-        await setDoc(doc(firestore, 'projects', project.id), project, { merge: true });
+        const cleanProject = sanitizeDataForFirestore(project);
+        await setDoc(doc(firestore, 'projects', project.id), cleanProject, { merge: true });
     },
     deleteProject: async (projectId: string) => {
         const firestore = getFirestore();
@@ -83,11 +112,14 @@ export const db = {
     },
     saveVendor: async (vendor: Vendor) => {
         const firestore = getFirestore();
+        const cleanVendor = sanitizeDataForFirestore(vendor);
         const vendorRef = doc(firestore, 'vendors', vendor.id);
-        await setDoc(vendorRef, vendor, { merge: true });
+        await setDoc(vendorRef, cleanVendor, { merge: true });
     },
     deleteVendor: async (vendorId: string) => {
         const firestore = getFirestore();
         await deleteDoc(doc(firestore, 'vendors', vendorId));
     }
 };
+
+    

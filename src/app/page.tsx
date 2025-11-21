@@ -46,6 +46,9 @@ const convertTimestampsToDates = (data: any): any => {
     if (typeof data.toDate === 'function') {
         return data.toDate();
     }
+    if (typeof data.seconds === 'number' && typeof data.nanoseconds === 'number') {
+        return new Date(data.seconds * 1000 + data.nanoseconds / 1000000);
+    }
     // If it's an array, recursively convert each item
     if (Array.isArray(data)) {
         return data.map(item => convertTimestampsToDates(item));
@@ -107,8 +110,10 @@ export default function ProjectsPage() {
         await Promise.all([loadProjects(), loadVendors()]);
         setIsLoading(false);
     }
-    loadData();
-  }, [loadProjects, loadVendors]);
+    if (user) {
+      loadData();
+    }
+  }, [user, loadProjects, loadVendors]);
 
   const handleProjectClick = (projectId: string) => {
     router.push(`/projects/${projectId}`);
@@ -281,3 +286,5 @@ export default function ProjectsPage() {
     </SidebarProvider>
   );
 }
+
+    

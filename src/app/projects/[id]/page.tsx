@@ -79,6 +79,9 @@ const convertTimestampsToDates = (data: any): any => {
     if (typeof data.toDate === 'function') {
         return data.toDate();
     }
+    if (typeof data.seconds === 'number' && typeof data.nanoseconds === 'number') {
+        return new Date(data.seconds * 1000 + data.nanoseconds / 1000000);
+    }
     // If it's an array, recursively convert each item
     if (Array.isArray(data)) {
         return data.map(item => convertTimestampsToDates(item));
@@ -151,7 +154,7 @@ const PaymentForm = ({ invoice, project, onSave, onCancel }: { invoice: Invoice,
     const { toast } = useToast();
     
     const invoiceTotal = useMemo(() => invoice.lines.reduce((sum, l) => sum + l.amount, 0), [invoice.lines]);
-    const paidAmount = useMemo(() => invoice.payments.reduce((sum, p) => sum + p.amount, 0), [invoice.payments]);
+    const paidAmount = useMemo(() => (invoice.payments || []).reduce((sum, p) => sum + p.amount, 0), [invoice.payments]);
     const dueAmount = useMemo(() => invoiceTotal - paidAmount, [invoiceTotal, paidAmount]);
 
     const form = useForm<PaymentFormData>({
@@ -875,7 +878,7 @@ export default function ProjectDetailsPage() {
                                                     Invoice {inv.invoiceNumber}
                                                 </p>
                                                 <p className="text-sm text-muted-foreground">
-                                                    Overdue by {differenceInDays(new Date(), new Date(inv.dueDate!))} days.
+                                                    Overdue by {inv.dueDate ? differenceInDays(new Date(), new Date(inv.dueDate)) : 0} days.
                                                 </p>
                                             </div>
                                         </div>
@@ -1126,7 +1129,7 @@ export default function ProjectDetailsPage() {
                                       </TableHeader>
                                       <TableBody>
                                           {(project.milestones || []).map(m => {
-                                            const linkedActivities = (m.linkedActivityIds || []).map(id => project.activities.find(a => a.id === id)).filter(Boolean);
+                                            const linkedActivities = (m.linkedActivityIds || []).map(id => project.activities.find(a => a.id === id)).filter(Boolean) as Activity[];
                                             const remaining = m.amount - (m.invoicedAmount || 0);
                                             const statusText = m.status ? m.status.replace(/_/g, ' ') : 'Pending';
 
@@ -1138,7 +1141,7 @@ export default function ProjectDetailsPage() {
                                                   <TableCell>{m.title}</TableCell>
                                                   <TableCell>
                                                     <div className="flex flex-col gap-1">
-                                                      {linkedActivities.map(a => (
+                                                      {(linkedActivities || []).map(a => (
                                                         <div key={a!.id} className="flex items-center gap-2">
                                                           {a!.status === 'DONE' ? <CheckCircle className="h-4 w-4 text-green-500" /> : <AlertCircle className="h-4 w-4 text-muted-foreground" />}
                                                           <span className="text-xs">{a!.name}</span>
@@ -1304,3 +1307,5 @@ export default function ProjectDetailsPage() {
     </SidebarProvider>
   );
 }
+
+    

@@ -35,11 +35,38 @@ import { useAuth } from '@/components/auth/auth-provider';
 import { Label } from '../ui/label';
 import { Textarea } from '../ui/textarea';
 
+function sanitizeDataForFirestore(data: any): any {
+  if (data === undefined) {
+    return null;
+  }
+  if (Array.isArray(data)) {
+    return data.map(item => sanitizeDataForFirestore(item));
+  }
+  if (data !== null && typeof data === 'object' && !(data instanceof Date) && typeof data.toDate !== 'function') {
+    const newData: { [key: string]: any } = {};
+    for (const key in data) {
+      if (Object.prototype.hasOwnProperty.call(data, key)) {
+        const value = data[key];
+        // Keep the value if it's not undefined, otherwise it will be omitted.
+        // Or convert undefined to null if you prefer
+        if (value !== undefined) {
+          newData[key] = sanitizeDataForFirestore(value);
+        } else {
+          newData[key] = null;
+        }
+      }
+    }
+    return newData;
+  }
+  return data;
+}
+
 // This is a mock DB call
 const db = {
     saveProject: async (project: Project) => {
         const firestore = getFirestore();
-        await setDoc(doc(firestore, 'projects', project.id), project, { merge: true });
+        const cleanProject = sanitizeDataForFirestore(project);
+        await setDoc(doc(firestore, 'projects', project.id), cleanProject, { merge: true });
     }
 }
 
@@ -180,11 +207,11 @@ export const DashboardContent = ({ projects, onProjectClick, onSortChange, sortB
                     </TableHeader>
                     <TableBody>
                         {overdueProject?.activities
-                            .filter(a => a.status !== 'DONE' && isBefore(new Date(a.currentDueDate), new Date()))
+                            .filter(a => a.status !== 'DONE' && a.currentDueDate && isBefore(new Date(a.currentDueDate), new Date()))
                             .map(a => (
                                 <TableRow key={a.id}>
                                     <TableCell>{a.name}</TableCell>
-                                    <TableCell>{differenceInDays(new Date(), new Date(a.currentDueDate))}</TableCell>
+                                    <TableCell>{differenceInDays(new Date(), new Date(a.currentDueDate!))}</TableCell>
                                 </TableRow>
                             ))
                         }
@@ -248,10 +275,10 @@ export const DashboardContent = ({ projects, onProjectClick, onSortChange, sortB
                 
                 const onTimePercentage = completedActivities.length > 0 ? (onTimeActivities / completedActivities.length) * 100 : 100;
                 const hasCompletedActivities = completedActivities.length > 0;
-                const isFutureProject = project.activities.every(a => isAfter(new Date(a.currentDueDate), new Date()));
+                const isFutureProject = project.activities.every(a => a.currentDueDate && isAfter(new Date(a.currentDueDate), new Date()));
                 const showHappiness = hasCompletedActivities && !isFutureProject;
 
-                const overdueActivities = project.activities.filter(a => a.status !== 'DONE' && isBefore(new Date(a.currentDueDate), new Date()));
+                const overdueActivities = project.activities.filter(a => a.status !== 'DONE' && a.currentDueDate && isBefore(new Date(a.currentDueDate), new Date()));
 
                 return (
                     <Card key={project.id} className="flex flex-col group transition-all hover:shadow-lg hover:-translate-y-1 bg-gradient-to-br from-card to-background/30">
@@ -331,3 +358,5 @@ export const DashboardContent = ({ projects, onProjectClick, onSortChange, sortB
         </>
     );
 };
+
+    
