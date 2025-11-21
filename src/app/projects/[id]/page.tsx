@@ -14,7 +14,7 @@ import { Card, CardContent, CardDescription, CardHeader, CardTitle, CardFooter }
 import { Form, FormField, FormItem, FormLabel, FormControl, FormMessage } from '@/components/ui/form';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
-import { format, differenceInDays, isAfter, isBefore, startOfToday } from 'date-fns';
+import { format, differenceInDays, isAfter, isBefore, startOfToday, isSameDay } from 'date-fns';
 import { useToast } from '@/hooks/use-toast';
 import { DndContext, closestCenter, DragEndEvent, useDroppable, useDraggable, DragOverlay, PointerSensor, useSensor, useSensors } from '@dnd-kit/core';
 import { SortableContext, verticalListSortingStrategy, arrayMove, useSortable } from '@dnd-kit/sortable';
@@ -464,18 +464,16 @@ export default function ProjectDetailsPage() {
   const handleDueDateChange = (activityId: string, newDate?: Date) => {
     if (!project || !newDate || !canManageActivities) return;
     const activity = project.activities.find(a => a.id === activityId);
-    if (!activity) return;
-
-    const newDateOnly = new Date(newDate).setHours(0, 0, 0, 0);
-    const currentDueDateOnly = new Date(activity.currentDueDate).setHours(0, 0, 0, 0);
-
-    if (newDateOnly === currentDueDateOnly) return;
-
-    setEditingActivity({ 
-      activityId, 
-      previousDate: new Date(activity.currentDueDate), 
-      newDate, 
-      reason: '' 
+    if (!activity || !activity.currentDueDate) return;
+  
+    // Use isSameDay for reliable date comparison
+    if (isSameDay(newDate, new Date(activity.currentDueDate))) return;
+  
+    setEditingActivity({
+      activityId,
+      previousDate: new Date(activity.currentDueDate),
+      newDate,
+      reason: '',
     });
   };
 
