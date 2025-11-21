@@ -64,6 +64,7 @@ import {
 } from '@/components/ui/sidebar';
 import { Icons } from '@/components/icons';
 import { getFirestore, doc, getDoc, collection, getDocs, setDoc } from 'firebase/firestore';
+import { useAuth } from '@/components/auth/auth-provider';
 
 
 const toDate = (timestamp: any): Date | undefined => {
@@ -411,20 +412,12 @@ export default function ProjectDetailsPage() {
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
-  
-  // Mock auth
-  const user = {
-    permissions: {
-        canManageActivities: true,
-        canUpdateActivityProgress: true,
-        canViewFinancials: true,
-        canManageProjectCore: true,
-    }
-  };
+  const { user } = useAuth();
 
   const canManageActivities = user?.permissions?.canManageActivities;
   const canUpdateActivityProgress = user?.permissions?.canUpdateActivityProgress;
   const canViewFinancials = user?.permissions?.canViewFinancials;
+  const canManageProjectCore = user?.permissions?.canManageProjectCore;
 
   const [isPaymentFormOpen, setIsPaymentFormOpen] = useState(false);
   const [editingActivity, setEditingActivity] = useState<{ activityId: string; previousDate: Date; newDate: Date; reason: string } | null>(null);
@@ -518,7 +511,7 @@ export default function ProjectDetailsPage() {
   };
 
   const handleProjectStatusChange = async (newStatus: Project['status']) => {
-    if (!project || project.status === newStatus || !user.permissions.canManageProjectCore) return;
+    if (!project || project.status === newStatus || !canManageProjectCore) return;
 
     const updatedProject = { ...project, status: newStatus };
     await db.saveProject(updatedProject);
@@ -766,7 +759,7 @@ export default function ProjectDetailsPage() {
   };
 
 
-  if (isLoading) {
+  if (isLoading || !user) {
     return <div className="flex h-screen items-center justify-center"><Loader2 className="h-8 w-8 animate-spin" /></div>;
   }
 
@@ -1249,7 +1242,7 @@ export default function ProjectDetailsPage() {
                                     value={project.status}
                                     onValueChange={(newStatus: Project['status']) => handleProjectStatusChange(newStatus)}
                                     className="space-y-2"
-                                    disabled={!user?.permissions.canManageProjectCore}
+                                    disabled={!canManageProjectCore}
                                 >
                                     <div className="flex items-center space-x-2">
                                         <RadioGroupItem value="ACTIVE" id="status-active" />
