@@ -1,6 +1,7 @@
 
 'use client';
 
+import { useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -19,6 +20,7 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Switch } from '@/components/ui/switch';
 import { Card, CardContent } from '../ui/card';
+import { Eye, EyeOff } from 'lucide-react';
 
 interface UserFormProps {
   user: Partial<User> | null;
@@ -33,6 +35,7 @@ const UserFormSchema = UserSchema.extend({
 
 
 export const UserForm = ({ user, onSave, onCancel }: UserFormProps) => {
+  const [showPassword, setShowPassword] = useState(false);
   const form = useForm<Partial<User> & { password?: string }>({
     resolver: zodResolver(UserFormSchema),
     defaultValues: {
@@ -100,9 +103,30 @@ export const UserForm = ({ user, onSave, onCancel }: UserFormProps) => {
           render={({ field }) => (
             <FormItem>
               <FormLabel>Password</FormLabel>
-              <FormControl>
-                <Input type="password" {...field} />
-              </FormControl>
+                <div className="relative">
+                  <FormControl>
+                    <Input
+                      type={showPassword ? 'text' : 'password'}
+                      {...field}
+                    />
+                  </FormControl>
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon"
+                    className="absolute inset-y-0 right-0 h-full px-3"
+                    onClick={() => setShowPassword(!showPassword)}
+                  >
+                    {showPassword ? (
+                      <EyeOff className="h-4 w-4" />
+                    ) : (
+                      <Eye className="h-4 w-4" />
+                    )}
+                    <span className="sr-only">
+                      {showPassword ? 'Hide password' : 'Show password'}
+                    </span>
+                  </Button>
+                </div>
               <FormDescription>
                 {user ? 'Leave blank to keep current password.' : 'Set an initial password for the user.'}
               </FormDescription>
