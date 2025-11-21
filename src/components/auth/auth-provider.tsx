@@ -4,7 +4,7 @@
 import React, { createContext, useState, useEffect, useContext, ReactNode } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { getAuth, onAuthStateChanged, User as FirebaseUser, signOut, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile } from 'firebase/auth';
-import { getFirestore, doc, getDoc, setDoc, getDocs, collection } from 'firebase/firestore';
+import { getFirestore, doc, setDoc, getDocs, collection } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase';
 import { User, UserPermissions, UserRole } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
@@ -38,7 +38,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             setUser(userData);
         } else {
             // This can happen if the Firestore doc isn't created yet, or if it's a new signup.
-            // We'll handle this case in the signup function. For now, if no doc, no user.
+            // The signup function will create the doc.
             setUser(null);
         }
       } else {
@@ -91,7 +91,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
 
   const signup = async (fullName: string, email: string, password: string): Promise<boolean> => {
     const auth = getAuth();
-    const firestore = getFirestore();
     try {
         const allUsers = await db.getAllUsers();
         const isFirstUser = allUsers.length === 0;
@@ -101,37 +100,11 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         const firebaseUser = userCredential.user;
         await updateProfile(firebaseUser, { displayName: fullName });
 
-        // Check if an admin already created a profile for this email
-        const userProfileSnapshot = await getDocs(collection(firestore, 'users'));
-        const existingProfile = userProfileSnapshot.docs.find(doc => doc.data().email === email);
-
-        if (existingProfile) {
-            // The profile exists, but has a different ID. We need to move it.
-            const oldData = existingProfile.data() as User;
-            const oldId = existingProfile.id;
-
-            // Create new doc with correct ID and delete old one
-            const batch = writeBatch(firestore);
-            const newUserRef = doc(firestore, 'users', firebaseUser.uid);
-            batch.set(newUserRef, { ...oldData, id: firebaseUser.uid }); // Update the ID in the data
-            batch.delete(doc(firestore, 'users', oldId));
-
-            // Also check and move the admin role if it exists
-            const oldAdminRoleRef = doc(firestore, 'roles_admin', oldId);
-            const oldAdminRoleDoc = await getDoc(oldAdminRoleRef);
-            if (oldAdminRoleDoc.exists()) {
-                const newAdminRoleRef = doc(firestore, 'roles_admin', firebaseUser.uid);
-                batch.set(newAdminRoleRef, { isAdmin: true });
-                batch.delete(oldAdminRoleRef);
-            }
-            
-            await batch.commit();
-            setUser({ ...oldData, id: firebaseUser.uid });
-            toast({ title: 'Account Activated!', description: "Your profile is now linked." });
-
-        } else if (isFirstUser) {
+        let newUser: User;
+        
+        if (isFirstUser) {
             // This is the very first user signing up. They become an admin.
-            const newUser: User = {
+            newUser = {
                 id: firebaseUser.uid,
                 username: fullName,
                 email: firebaseUser.email!,
@@ -146,24 +119,29 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
                     canManageProjectCore: true,
                 },
             };
-            await db.saveUser(newUser);
-            const adminRoleRef = doc(firestore, 'roles_admin', newUser.id);
-            await setDoc(adminRoleRef, { isAdmin: true });
-            setUser(newUser);
             toast({ title: 'Admin Account Created!' });
         } else {
-             // A user is signing up who was NOT pre-created by an admin.
-             // Depending on app logic, this could be disallowed.
-             // For now, we'll log an error and prevent login.
-             await signOut(auth);
-             toast({
-                variant: 'destructive',
-                title: "Signup Not Allowed",
-                description: "Your email has not been pre-registered by an administrator. Please contact support.",
-                duration: 5000,
-             });
-             return false;
+             // A regular user is signing up.
+             newUser = {
+                id: firebaseUser.uid,
+                username: fullName,
+                email: firebaseUser.email!,
+                role: 'Member', // Default role
+                permissions: { // Default limited permissions
+                    canManageCustomers: false,
+                    canManageProjects: true,
+                    canManageUsers: false,
+                    canViewFinancials: false,
+                    canUpdateActivityProgress: true,
+                    canManageActivities: true,
+                    canManageProjectCore: false,
+                },
+            };
+            toast({ title: 'Account Created!' });
         }
+        
+        await db.saveUser(newUser);
+        setUser(newUser);
 
         return true;
 
