@@ -4,7 +4,7 @@
 import React, { useState, useEffect } from 'react';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ProjectSchema, type Project, type Vendor, type User } from '@/lib/types';
+import { ProjectSchema, type Project, type Vendor, type User, type Activity, type Milestone } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import {
   Form,
@@ -21,19 +21,18 @@ import { PlusCircle, Trash2 } from 'lucide-react';
 import { Separator } from '../ui/separator';
 import { useToast } from '@/hooks/use-toast';
 import { DateField } from '../shared/date-field';
-import { getFirestore, setDoc, doc, collection, getDocs } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
 import { useAuth } from '../auth/auth-provider';
 import { db } from '@/lib/db';
 
-const defaultActivity = { 
-  id: '', 
+const defaultActivity: Omit<Activity, 'id'> = { 
   name: '', 
   assignedUserId: '',
   allottedHours: 0,
   currentDueDate: new Date(), 
-  status: 'TODO' as const, 
-  isCritical: false 
+  status: 'TODO', 
+  isCritical: false,
+  dateRevisionHistory: [],
 };
 
 const defaultNewProject: Partial<Project> = {
@@ -86,8 +85,17 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
   const form = useForm<Project>({
     resolver: zodResolver(ProjectSchema),
     defaultValues: project?.id 
-      ? project
-      : { ...defaultNewProject, id: uuidv4() } as Project,
+      ? {
+        ...(project as Project),
+        startDate: project.startDate ? new Date(project.startDate) : new Date(),
+        activities: project.activities?.map(a => ({
+          ...a,
+          currentDueDate: a.currentDueDate ? new Date(a.currentDueDate) : new Date(),
+          originalDueDate: a.originalDueDate ? new Date(a.originalDueDate) : undefined,
+          actualDate: a.actualDate ? new Date(a.actualDate) : undefined,
+        })) || [],
+      }
+      : { ...(defaultNewProject as Project), id: uuidv4() },
   });
 
   const { fields: activityFields, append: appendActivity, remove: removeActivity } = useFieldArray({
@@ -104,7 +112,13 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
 
   const onSubmit = async (data: Project) => {
     try {
-        await db.saveProject(data);
+        const dataToSave: Project = JSON.parse(JSON.stringify(data));
+
+        dataToSave.activities = (dataToSave.activities || []).map((activity: Activity) => ({
+            ...activity,
+        }));
+
+        await db.saveProject(dataToSave);
         toast({ title: `Project ${project?.id ? 'updated' : 'created'}.`});
         onSave();
     } catch(error) {
@@ -205,7 +219,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                               <FormItem>
                               <FormLabel>PO Amount</FormLabel>
                               <FormControl>
-                                  <Input type="number" {...field} onChange={e => field.onChange(parseFloat(e.target.value))} />
+                                  <Input type="number" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} />
                               </FormControl>
                               <FormMessage />
                               </FormItem>
@@ -222,7 +236,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                           <FormItem>
                           <FormLabel>Projected Hours</FormLabel>
                           <FormControl>
-                              <Input type="number" {...field} onChange={e => field.onChange(parseFloat(e.target.value))} />
+                              <Input type="number" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} />
                           </FormControl>
                           <FormMessage />
                           </FormItem>
@@ -259,7 +273,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                               <FormControl>
                               <SelectTrigger>
                                   <SelectValue placeholder="Set priority" />
-                              </SelectTrigger>
+                              </Trigger>
                               </FormControl>
                               <SelectContent>
                               <SelectItem value="Low">Low</SelectItem>
@@ -284,7 +298,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                       <h2 className="text-xl font-semibold">Activities</h2>
                       <p className="text-sm text-muted-foreground">Define project tasks. Max 80 activities.</p>
                   </div>
-                  <Button type="button" variant="outline" onClick={() => appendActivity({ ...defaultActivity, id: uuidv4() })}>
+                  <Button type="button" variant="outline" onClick={() => appendActivity({ ...defaultActivity, id: uuidv4(), currentDueDate: new Date() })}>
                       <PlusCircle className="mr-2 h-4 w-4" /> Add Activity
                   </Button>
               </div>
@@ -329,7 +343,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                           render={({ field }) => (
                               <FormItem>
                               <FormLabel>Allotted (hrs)</FormLabel>
-                              <FormControl><Input type="number" {...field} onChange={e => field.onChange(parseFloat(e.target.value))} /></FormControl>
+                              <FormControl><Input type="number" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} /></FormControl>
                               <FormMessage />
                               </FormItem>
                           )}
@@ -385,7 +399,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                             render={({ field }) => (
                                 <FormItem>
                                 <FormLabel>Amount</FormLabel>
-                                <FormControl><Input type="number" {...field} onChange={e => field.onChange(parseFloat(e.target.value))} /></FormControl>
+                                <FormControl><Input type="number" {...field} onChange={e => field.onChange(parseFloat(e.target.value) || 0)} /></FormControl>
                                 <FormMessage />
                                 </FormItem>
                             )}

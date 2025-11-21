@@ -5,7 +5,7 @@ export const PrioritySchema = z.enum(['High', 'Medium', 'Low']);
 export type Priority = z.infer<typeof PrioritySchema>;
 
 export const ActivityStatusSchema = z.enum(['TODO', 'IN_PROGRESS', 'DONE']);
-export type ActivityStatus = z.infer<typeof ActivityStatusSchema>;
+export type ActivityStatus = z:infer<typeof ActivityStatusSchema>;
 
 const dateSchema = z.any().transform((val) => {
     if (!val) return undefined;
@@ -35,7 +35,7 @@ export const ActivitySchema = z.object({
     accountable: z.string().optional(),
     assignedUserId: z.string().optional(),
     allottedHours: z.coerce.number().optional(),
-    currentDueDate: dateSchema,
+    currentDueDate: dateSchema.optional(),
     originalDueDate: dateSchema.optional(),
     actualDate: dateSchema.optional(),
     status: ActivityStatusSchema.default('TODO'),
