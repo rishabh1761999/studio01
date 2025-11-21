@@ -6,6 +6,14 @@ import { getFirestore, collection, getDocs } from 'firebase/firestore';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format } from 'date-fns';
 
+const toDate = (timestamp: any): Date | undefined => {
+    if (!timestamp) return undefined;
+    if (timestamp instanceof Date) return timestamp;
+    if (timestamp.toDate) return timestamp.toDate();
+    if (timestamp.seconds) return new Date(timestamp.seconds * 1000);
+    return new Date(timestamp);
+}
+
 const db = {
     getAllUsers: async (): Promise<User[]> => {
         const firestore = getFirestore();
@@ -40,7 +48,12 @@ export const HoursSummary = ({ project }: { project: Project | null }) => {
     const totalProjectedHours = project.projectedHours || 0;
 
     const sortedTimeLogs = useMemo(() => {
-        return [...(project.timeLogs || [])].sort((a, b) => new Date(b.date).getTime() - new Date(a.date).getTime());
+        return [...(project.timeLogs || [])].sort((a, b) => {
+            const dateA = toDate(a.date);
+            const dateB = toDate(b.date);
+            if (!dateA || !dateB) return 0;
+            return dateB.getTime() - dateA.getTime();
+        });
     }, [project.timeLogs]);
 
     return (
@@ -78,7 +91,7 @@ export const HoursSummary = ({ project }: { project: Project | null }) => {
                         {sortedTimeLogs.length > 0 ? sortedTimeLogs.map(log => (
                             <TableRow key={log.id}>
                                 <TableCell className="font-medium">{userMap[log.userId] || 'Unknown User'}</TableCell>
-                                <TableCell>{format(new Date(log.date), 'dd MMM yyyy')}</TableCell>
+                                <TableCell>{format(toDate(log.date)!, 'dd MMM yyyy')}</TableCell>
                                 <TableCell className="text-right">{log.hours.toFixed(1)}</TableCell>
                                 <TableCell>{log.description}</TableCell>
                             </TableRow>
