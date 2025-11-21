@@ -51,6 +51,27 @@ const defaultNewProject: Omit<Project, 'id'> = {
   timeLogs: [],
 };
 
+function sanitizeDataForFirestore(data: any): any {
+  if (Array.isArray(data)) {
+    return data.map(item => sanitizeDataForFirestore(item));
+  }
+  if (data !== null && typeof data === 'object') {
+    const newData: { [key: string]: any } = {};
+    for (const key in data) {
+      if (Object.prototype.hasOwnProperty.call(data, key)) {
+        const value = data[key];
+        if (value !== undefined) {
+          newData[key] = sanitizeDataForFirestore(value);
+        } else {
+          newData[key] = null; // Convert undefined to null
+        }
+      }
+    }
+    return newData;
+  }
+  return data;
+}
+
 
 interface ProjectFormProps {
   project: Partial<Project> | null;
@@ -115,9 +136,8 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
 
   const onSubmit = async (data: Project) => {
     try {
-        const dataToSave: Project = JSON.parse(JSON.stringify(data));
-        
-        await db.saveProject(dataToSave);
+        const cleanedData = sanitizeDataForFirestore(data);
+        await db.saveProject(cleanedData);
         toast({ title: `Project ${project?.id ? 'updated' : 'created'}.`});
         onSave();
     } catch(error) {
