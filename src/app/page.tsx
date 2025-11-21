@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useCallback } from 'react';
@@ -33,6 +34,14 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useAuth } from '@/components/auth/auth-provider';
 import { getFirestore, collection, getDocs } from 'firebase/firestore';
 
+const toDate = (timestamp: any): Date | undefined => {
+    if (!timestamp) return undefined;
+    if (timestamp instanceof Date) return timestamp;
+    if (timestamp.toDate) return timestamp.toDate();
+    if (timestamp.seconds) return new Date(timestamp.seconds * 1000);
+    return new Date(timestamp);
+}
+
 export default function ProjectsPage() {
   const [activeSection, setActiveSection] = useState('dashboard');
   const [projects, setProjects] = useState<Project[]>([]);
@@ -53,8 +62,11 @@ export default function ProjectsPage() {
       const data = doc.data() as Project;
       return {
         ...data,
-        startDate: data.startDate ? new Date((data.startDate as any).seconds * 1000) : new Date(),
-        activities: (data.activities || []).map(a => ({...a, currentDueDate: new Date((a.currentDueDate as any).seconds * 1000)}))
+        startDate: toDate(data.startDate),
+        activities: (data.activities || []).map(a => ({
+            ...a, 
+            currentDueDate: toDate(a.currentDueDate) || new Date()
+        }))
       };
     });
     setProjects(projectList);
