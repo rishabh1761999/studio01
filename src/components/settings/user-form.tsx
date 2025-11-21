@@ -24,25 +24,21 @@ import { Eye, EyeOff } from 'lucide-react';
 
 interface UserFormProps {
   user: Partial<User> | null;
-  onSave: (user: Partial<User>, password?: string) => void;
+  onSave: (user: Partial<User>) => void;
   onCancel: () => void;
 }
 
-// Separate schema for the form to handle optional password
-const UserFormSchema = UserSchema.extend({
-  password: z.string().optional(),
-});
+// We don't need a password field in this form anymore
+// as the user sets their own password during signup.
+const UserFormSchema = UserSchema.omit({ id: true });
 
 
 export const UserForm = ({ user, onSave, onCancel }: UserFormProps) => {
-  const [showPassword, setShowPassword] = useState(false);
-  const form = useForm<Partial<User> & { password?: string }>({
+  const form = useForm<Partial<User>>({
     resolver: zodResolver(UserFormSchema),
     defaultValues: {
-      id: user?.id || undefined,
       username: user?.username || '',
       email: user?.email || '',
-      password: '',
       role: user?.role || 'Member',
       permissions: user?.permissions || UserPermissionsSchema.parse({}),
     },
@@ -50,7 +46,7 @@ export const UserForm = ({ user, onSave, onCancel }: UserFormProps) => {
 
   const role = form.watch('role');
 
-  const onSubmit = (data: Partial<User> & { password?: string }) => {
+  const onSubmit = (data: Partial<User>) => {
     if (data.role === 'Admin') {
       data.permissions = {
         canManageCustomers: true,
@@ -62,8 +58,7 @@ export const UserForm = ({ user, onSave, onCancel }: UserFormProps) => {
         canManageProjectCore: true
       };
     }
-    const { password, ...userData } = data;
-    onSave(userData, password || undefined);
+    onSave(data);
   };
 
   return (
@@ -76,9 +71,8 @@ export const UserForm = ({ user, onSave, onCancel }: UserFormProps) => {
             <FormItem>
               <FormLabel>Full Name</FormLabel>
               <FormControl>
-                <Input {...field} disabled={!!user} />
+                <Input {...field} />
               </FormControl>
-               {user && <FormDescription>Username cannot be changed after creation.</FormDescription>}
               <FormMessage />
             </FormItem>
           )}
@@ -90,46 +84,9 @@ export const UserForm = ({ user, onSave, onCancel }: UserFormProps) => {
             <FormItem>
               <FormLabel>Email</FormLabel>
               <FormControl>
-                <Input {...field} disabled={!!user} />
+                <Input type="email" {...field} />
               </FormControl>
-               {user && <FormDescription>Email cannot be changed after creation.</FormDescription>}
-              <FormMessage />
-            </FormItem>
-          )}
-        />
-        <FormField
-          control={form.control}
-          name="password"
-          render={({ field }) => (
-            <FormItem>
-              <FormLabel>Password</FormLabel>
-                <div className="relative">
-                  <FormControl>
-                    <Input
-                      type={showPassword ? 'text' : 'password'}
-                      {...field}
-                    />
-                  </FormControl>
-                  <Button
-                    type="button"
-                    variant="ghost"
-                    size="icon"
-                    className="absolute inset-y-0 right-0 h-full px-3"
-                    onClick={() => setShowPassword(!showPassword)}
-                  >
-                    {showPassword ? (
-                      <EyeOff className="h-4 w-4" />
-                    ) : (
-                      <Eye className="h-4 w-4" />
-                    )}
-                    <span className="sr-only">
-                      {showPassword ? 'Hide password' : 'Show password'}
-                    </span>
-                  </Button>
-                </div>
-              <FormDescription>
-                {user ? 'Leave blank to keep current password.' : 'Set an initial password for the user.'}
-              </FormDescription>
+               <FormDescription>The user will use this email to sign up.</FormDescription>
               <FormMessage />
             </FormItem>
           )}

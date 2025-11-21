@@ -24,10 +24,11 @@ import { Badge } from '@/components/ui/badge';
 import { AlertDialog, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { DeleteConfirmationDialog } from '@/components/shared/delete-confirmation-dialog';
 import { Edit, PlusCircle, Trash2 } from 'lucide-react';
-import { getFirestore, collection, getDocs, doc, setDoc, deleteDoc } from 'firebase/firestore';
+import { getFirestore, collection, getDocs, doc, setDoc, deleteDoc, writeBatch } from 'firebase/firestore';
 import { useFirebase } from '@/firebase';
-import { createUser } from '@/ai/flows/create-user-flow';
 import { db } from '@/lib/db';
+import { v4 as uuidv4 } from 'uuid';
+
 
 export const UsersTabContent = () => {
     const [users, setUsers] = useState<User[]>([]);
@@ -62,6 +63,8 @@ export const UsersTabContent = () => {
 
     const handleDelete = async (userId: string) => {
         try {
+            // This would be more complex in a real app, involving backend functions
+            // to delete the auth user as well. For now, we just delete the firestore doc.
             await db.deleteUser(userId);
             toast({ title: "User document deleted." });
             loadUsers();
@@ -71,62 +74,81 @@ export const UsersTabContent = () => {
     };
     
     const onFormSave = async (userData: Partial<User>, password?: string) => {
+        const firestore = getFirestore();
         if (!auth) {
             toast({ variant: 'destructive', title: 'Authentication service not available.' });
             return;
         }
 
         try {
-            if (selectedUser?.id) { // Editing existing user
+             if (selectedUser) { // Editing existing user
                 const finalUserData: User = {
                     ...selectedUser,
                     ...userData,
+                    id: selectedUser.id,
+                    username: selectedUser.username,
+                    email: selectedUser.email,
+                    role: userData.role!,
                     permissions: userData.permissions as UserPermissions,
                 };
-                await db.saveUser(finalUserData);
+                
+                const batch = writeBatch(firestore);
+                const userRef = doc(firestore, 'users', finalUserData.id);
+                batch.update(userRef, {
+                    role: finalUserData.role,
+                    permissions: finalUserData.permissions,
+                });
+
+                const adminRoleRef = doc(firestore, 'roles_admin', finalUserData.id);
+                if (finalUserData.role === 'Admin') {
+                    batch.set(adminRoleRef, { isAdmin: true });
+                } else {
+                    batch.delete(adminRoleRef);
+                }
+
+                await batch.commit();
                 toast({ title: "User updated successfully." });
 
             } else { // Creating new user
-                if (!password || !userData.email || !userData.username) {
-                    toast({ variant: 'destructive', title: "Email, username, and password are required for new users." });
+                if (!userData.email || !userData.username) {
+                    toast({ variant: 'destructive', title: "Email and username are required for new users." });
                     return;
                 }
                 
-                // 1. Create the auth user via the secure backend flow
-                const newUserRecord = await createUser({
-                    email: userData.email,
-                    password: password,
-                    displayName: userData.username,
-                });
-
-                // 2. Save the user profile with permissions in Firestore
+                // IMPORTANT: In a real app, you would use a backend function to create the Auth user.
+                // For this UI, we are creating the Firestore document first. The user will be created
+                // in Auth when they first sign up with the email provided.
+                
+                const newUserId = uuidv4(); // Generate a new UUID for the user
                 const finalUserData: User = {
-                    id: newUserRecord.uid,
+                    id: newUserId,
                     username: userData.username,
                     email: userData.email,
                     role: userData.role || 'Member',
                     permissions: userData.permissions as UserPermissions,
                 };
-                await db.saveUser(finalUserData);
-                
-                // 3. If admin, add to admin roles collection
+
+                const userRef = doc(firestore, 'users', finalUserData.id);
+                await setDoc(userRef, finalUserData);
+
                 if (finalUserData.role === 'Admin') {
-                    const firestore = getFirestore();
                     const adminRoleRef = doc(firestore, 'roles_admin', finalUserData.id);
                     await setDoc(adminRoleRef, { isAdmin: true });
                 }
                 
-                toast({ title: "User created successfully." });
+                toast({ title: "User profile created.", description: "User can now sign up with the provided email." });
             }
 
-            // This now runs only after all awaited operations are successful
             setIsFormOpen(false);
             setSelectedUser(null);
             loadUsers();
 
         } catch(e: any) {
             console.error("Error saving user:", e);
-            toast({ variant: "destructive", title: "Error saving user.", description: e.message });
+            const description = e.message.includes('permission-denied') 
+                ? "Permission Denied. You might not have the required admin rights."
+                : e.message;
+            toast({ variant: "destructive", title: "Error saving user.", description: description });
         }
     };
 
@@ -135,7 +157,7 @@ export const UsersTabContent = () => {
             <CardHeader className="flex flex-row items-center justify-between">
                 <div>
                     <CardTitle>User Management</CardTitle>
-                    <CardDescription>Create users and assign roles.</CardDescription>
+                    <CardDescription>Create user profiles and assign roles. Users will need to complete signup with the email you provide.</CardDescription>
                 </div>
                 <Dialog open={isFormOpen} onOpenChange={setIsFormOpen}>
                     <DialogTrigger asChild>
@@ -145,7 +167,7 @@ export const UsersTabContent = () => {
                     </DialogTrigger>
                     <DialogContent className="max-h-[90vh] overflow-y-auto">
                         <DialogHeader>
-                            <DialogTitle>{selectedUser ? 'Edit User' : 'Create New User'}</DialogTitle>
+                            <DialogTitle>{selectedUser ? 'Edit User' : 'Create New User Profile'}</DialogTitle>
                         </DialogHeader>
                         <UserForm user={selectedUser} onSave={onFormSave} onCancel={() => setIsFormOpen(false)} />
                     </DialogContent>

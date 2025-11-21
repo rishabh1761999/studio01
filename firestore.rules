@@ -10,18 +10,20 @@ service cloud.firestore {
       return request.auth != null && request.auth.uid == userId;
     }
 
-    // User profiles can be read by anyone, but only created/updated by the owner or an admin.
-    // Deletion is restricted to admins to prevent accidental data loss.
+    // A user document can be read by any authenticated user.
+    // It can be created ONLY by an admin.
+    // It can be updated ONLY by the owner of the document or an admin.
     match /users/{userId} {
       allow read: if request.auth != null;
-      allow create, update: if isOwner(userId) || isAdmin();
+      allow create: if isAdmin();
+      allow update: if isOwner(userId) || isAdmin();
       allow delete: if isAdmin();
     }
 
-    // Admin roles collection is read-only for clients. Documents are managed by backend processes.
+    // Admin roles collection is read-only for clients. Documents are managed by backend processes or admins.
     match /roles_admin/{userId} {
       allow read: if request.auth != null;
-      allow write: if false; // Should be managed by a trusted backend/admin flow
+      allow write: if isAdmin(); // Admins can write to this collection
     }
 
     // Projects can be managed by their members.
@@ -53,11 +55,6 @@ service cloud.firestore {
 
     match /organization_profiles/{organizationProfileId} {
         allow read, write: if isAdmin();
-    }
-
-    // Default deny all other access
-    match /{document=**} {
-      allow read, write: if false;
     }
   }
 }
