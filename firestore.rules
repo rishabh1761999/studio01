@@ -1,70 +1,8 @@
 rules_version = '2';
 service cloud.firestore {
   match /databases/{database}/documents {
-
-    // Helper functions
-    function isAuth() {
-      return request.auth != null;
-    }
-
-    function isOwner(userId) {
-      return isAuth() && request.auth.uid == userId;
-    }
-    
-    function isAdmin() {
-        return isAuth() && exists(/databases/$(database)/documents/roles_admin/$(request.auth.uid));
-    }
-    
-    function isProjectMember(projectId) {
-        let projectData = get(/databases/$(database)/documents/projects/$(projectId)).data;
-        return isAuth() && (request.auth.uid in projectData.members);
-    }
-    
-    function getProjectRole(projectId) {
-        let projectData = get(/databases/$(database)/documents/projects/$(projectId)).data;
-        return projectData.members[request.auth.uid];
-    }
-
-
-    // Collection Rules
-
-    match /users/{userId} {
-      // Admins can manage any user profile.
-      // Users can only read and update their own profile.
-      allow read, update: if isOwner(userId) || isAdmin();
-      
-      // Only Admins can create or delete user profiles in the database.
-      allow create, delete: if isAdmin();
-    }
-    
-    match /roles_admin/{userId} {
-        // Only admins can read or write to the admin roles collection.
-        allow read, write: if isAdmin();
-    }
-
-    match /clients/{clientId} {
-      // Only admins and authorized project members can manage clients.
-      allow read, write: if isAdmin(); 
-    }
-    
-    match /organization_profiles/{profileId} {
-        // Only admins can manage the organization profile.
-        allow read, write: if isAdmin();
-    }
-
-    match /projects/{projectId} {
-      // Project members can read.
-      // Only admins or project owners can create, update, or delete.
-      allow read: if isProjectMember(projectId);
-      allow create, update, delete: if isAdmin() || getProjectRole(projectId) == 'owner';
-    }
-
-    match /projects/{projectId}/{subcollection}/{documentId} {
-        // Subcollections inherit access from the parent project.
-        // Project members can read.
-        // Only admins or project owners/editors can write.
-        allow read: if isProjectMember(projectId);
-        allow write: if isAdmin() || getProjectRole(projectId) in ['owner', 'editor'];
+    match /{document=**} {
+      allow read, write: if true;
     }
   }
 }
