@@ -15,21 +15,27 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { useAuth } from "../auth/auth-provider";
+import { useUser } from "@/firebase";
 import Link from "next/link";
 import { LogOut, Settings, User as UserIcon } from "lucide-react";
 import { Skeleton } from "../ui/skeleton";
 import { cn } from "@/lib/utils";
+import { getAuth, signOut } from "firebase/auth";
 
 export function UserNav() {
-  const { user, profile, signOut, loading } = useAuth();
+  const { data: user, isLoading } = useUser();
   
-  const getInitials = (name?: string) => {
+  const getInitials = (name?: string | null) => {
     if (!name) return '..';
     return name.split(' ').map(n => n[0]).join('').toUpperCase();
   }
 
-  if (loading) {
+  const handleSignOut = async () => {
+    const auth = getAuth();
+    await signOut(auth);
+  };
+
+  if (isLoading) {
     return (
         <div className="flex items-center gap-2 p-2 group-data-[state=expanded]:w-full">
             <Skeleton className="h-8 w-8 rounded-full" />
@@ -41,7 +47,7 @@ export function UserNav() {
     );
   }
 
-  if (!user || !profile) {
+  if (!user) {
     return null;
   }
 
@@ -50,11 +56,11 @@ export function UserNav() {
       <DropdownMenuTrigger asChild>
         <Button variant="ghost" className={cn("relative h-auto justify-start gap-2 p-2", "group-data-[state=collapsed]:p-1 group-data-[state=collapsed]:w-auto group-data-[state=collapsed]:h-auto group-data-[state=collapsed]:aspect-square", "w-full")}>
           <Avatar className="h-8 w-8">
-            <AvatarImage src={profile.avatar_url || ''} alt={profile.full_name || "User"} />
-            <AvatarFallback>{getInitials(profile.full_name || user.email)}</AvatarFallback>
+            <AvatarImage src={user.photoURL || ''} alt={user.displayName || "User"} />
+            <AvatarFallback>{getInitials(user.displayName || user.email)}</AvatarFallback>
           </Avatar>
           <div className="flex flex-col items-start truncate group-data-[state=collapsed]:hidden">
-            <span className="text-sm font-medium truncate text-sidebar-foreground">{profile.full_name || "User"}</span>
+            <span className="text-sm font-medium truncate text-sidebar-foreground">{user.displayName || "User"}</span>
             <span className="text-xs text-muted-foreground truncate">{user.email}</span>
           </div>
         </Button>
@@ -62,7 +68,7 @@ export function UserNav() {
       <DropdownMenuContent className="w-56" align="end" forceMount>
         <DropdownMenuLabel className="font-normal">
           <div className="flex flex-col space-y-1">
-            <p className="text-sm font-medium leading-none">{profile.full_name}</p>
+            <p className="text-sm font-medium leading-none">{user.displayName}</p>
             <p className="text-xs leading-none text-muted-foreground">
               {user.email}
             </p>
@@ -78,7 +84,7 @@ export function UserNav() {
           </DropdownMenuItem>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
-        <DropdownMenuItem onClick={signOut}>
+        <DropdownMenuItem onClick={handleSignOut}>
           <LogOut className="mr-2"/>
           <span>Log out</span>
         </DropdownMenuItem>

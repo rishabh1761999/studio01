@@ -3,23 +3,23 @@
 import { AppSidebar } from '@/components/layout/app-sidebar';
 import { Header } from '@/components/layout/header';
 import { SidebarProvider } from '@/components/ui/sidebar';
-import { useAuth } from '@/components/auth/auth-provider';
+import { useUser } from '@/firebase';
 import { useRouter } from 'next/navigation';
 import React, { useEffect } from 'react';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Icons } from '@/components/icons';
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
-  const { loading, user } = useAuth();
+  const { data: user, isLoading } = useUser();
   const router = useRouter();
 
   useEffect(() => {
-    if (!loading && !user) {
+    if (!isLoading && !user) {
       router.push('/login');
     }
-  }, [loading, user, router]);
+  }, [isLoading, user, router]);
 
-  if (loading) {
+  if (isLoading) {
     return (
       <div className="flex h-screen w-full items-center justify-center bg-background">
         <div className="flex flex-col items-center gap-4">

@@ -1,5 +1,9 @@
 import { z } from 'zod';
 
+// This file will be removed in a future step as Supabase types are no longer needed.
+// For now, we keep it to avoid breaking imports.
+// The relevant schemas will be migrated to Firebase/Firestore types.
+
 export const UserRoleSchema = z.enum(['Admin', 'Member']);
 
 export const UserPermissionsSchema = z.object({
@@ -17,6 +21,7 @@ export const ProfileSchema = z.object({
   permissions: UserPermissionsSchema.default({}),
 });
 export type Profile = z.infer<typeof ProfileSchema>;
+
 
 export const CustomerSchema = z.object({
   id: z.string().uuid().optional(),

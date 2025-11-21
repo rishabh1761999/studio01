@@ -1,35 +1,11 @@
 import { type NextRequest, NextResponse } from 'next/server';
-import { createClient } from '@/lib/supabase/middleware';
+
+// This middleware is currently a no-op but is kept for future-proofing
+// in case session management logic is needed here again.
+// The auth redirection logic is now handled in the AppLayout and AuthLayout components.
 
 export async function middleware(request: NextRequest) {
-  const { supabase, response } = createClient(request);
-  
-  // Refresh session if expired - required for Server Components
-  // https://supabase.com/docs/guides/auth/auth-helpers/nextjs#managing-session-with-middleware
-  await supabase.auth.getSession();
-
-  const { data: { session } } = await supabase.auth.getSession();
-
-  const { pathname } = request.nextUrl;
-
-  const authRoutes = ['/login', '/signup'];
-  const isAuthRoute = authRoutes.some(route => pathname.startsWith(route));
-
-  // If user is not logged in and is trying to access a protected route, redirect to login
-  if (!session && !isAuthRoute) {
-    const url = request.nextUrl.clone();
-    url.pathname = '/login';
-    return NextResponse.redirect(url);
-  }
-
-  // If user is logged in and is trying to access an auth route, redirect to dashboard
-  if (session && isAuthRoute) {
-    const url = request.nextUrl.clone();
-    url.pathname = '/';
-    return NextResponse.redirect(url);
-  }
-  
-  return response;
+  return NextResponse.next();
 }
 
 export const config = {

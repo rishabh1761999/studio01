@@ -19,9 +19,7 @@ import {
 import { usePathname } from 'next/navigation';
 import { UserNav } from './user-nav';
 import { Icons } from '@/components/icons';
-import { useAuth } from '../auth/auth-provider';
 import { cn } from '@/lib/utils';
-import type { UserPermissions } from '@/lib/types';
 
 const menuItems = [
   { href: '/', label: 'Dashboard', icon: LayoutDashboard },
@@ -32,14 +30,6 @@ const menuItems = [
 
 export function AppSidebar() {
   const pathname = usePathname();
-  const { profile } = useAuth();
-
-  const hasPermission = (permission?: string) => {
-    if (!permission || !profile) return true;
-    if (profile.role === 'Admin') return true;
-    if (permission === 'isAdmin') return false;
-    return profile.permissions?.[permission as keyof UserPermissions];
-  }
 
   return (
     <Sidebar className='border-r'>
@@ -51,7 +41,7 @@ export function AppSidebar() {
       </SidebarHeader>
       <SidebarContent className="p-2">
         <SidebarMenu>
-          {menuItems.filter(item => hasPermission(item.permission)).map((item) => (
+          {menuItems.map((item) => (
             <SidebarMenuItem key={item.href}>
               <SidebarMenuButton
                 asChild

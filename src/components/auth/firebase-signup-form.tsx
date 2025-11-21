@@ -15,10 +15,10 @@ import {
 } from "@/components/ui/form";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/hooks/use-toast";
-import { createClient } from "@/lib/supabase/client";
 import Link from "next/link";
 import { useRouter } from "next/navigation";
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from "@/components/ui/card";
+import { getAuth, createUserWithEmailAndPassword, updateProfile } from "firebase/auth";
 
 const formSchema = z.object({
   fullName: z.string().min(2, { message: "Full name must be at least 2 characters." }),
@@ -29,7 +29,7 @@ const formSchema = z.object({
 export function SignupForm() {
   const router = useRouter();
   const { toast } = useToast();
-  const supabase = createClient();
+  const auth = getAuth();
 
   const form = useForm<z.infer<typeof formSchema>>({
     resolver: zodResolver(formSchema),
@@ -41,30 +41,25 @@ export function SignupForm() {
   });
 
   async function onSubmit(values: z.infer<typeof formSchema>) {
-    const { error } = await supabase.auth.signUp({
-      email: values.email,
-      password: values.password,
-      options: {
-        data: {
-          full_name: values.fullName,
-        },
-      },
-    });
+    try {
+      const userCredential = await createUserWithEmailAndPassword(auth, values.email, values.password);
+      await updateProfile(userCredential.user, {
+        displayName: values.fullName,
+      });
+      
+      toast({
+        title: "Account Created!",
+        description: "You have been successfully signed up.",
+      });
+      router.push("/");
+      router.refresh();
 
-    if (error) {
+    } catch (error: any) {
       toast({
         title: "Sign Up Failed",
         description: error.message,
         variant: "destructive",
       });
-    } else {
-      toast({
-        title: "Check your email!",
-        description: "A confirmation link has been sent to your email address.",
-      });
-      // A server action would then check if this is the first user and assign roles.
-      // For now, we'll just redirect.
-      router.push("/login");
     }
   }
 
