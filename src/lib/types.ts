@@ -1,3 +1,4 @@
+
 import { z } from 'zod';
 
 export const PrioritySchema = z.enum(['High', 'Medium', 'Low']);
@@ -8,9 +9,9 @@ export type ActivityStatus = z.infer<typeof ActivityStatusSchema>;
 
 export const DateRevisionSchema = z.object({
   type: z.enum(['EXPECTED_DATE_CHANGE', 'DELAY_REASON']),
-  previousDate: z.preprocess((arg) => (typeof arg === "string" || arg instanceof Date) ? new Date(arg) : arg, z.date()),
-  newDate: z.preprocess((arg) => (typeof arg === "string" || arg instanceof Date) ? new Date(arg) : arg, z.date()),
-  changedOn: z.preprocess((arg) => (typeof arg === "string" || arg instanceof Date) ? new Date(arg) : arg, z.date()),
+  previousDate: z.date(),
+  newDate: z.date(),
+  changedOn: z.date(),
   reason: z.string(),
 });
 export type DateRevision = z.infer<typeof DateRevisionSchema>;
@@ -19,15 +20,9 @@ export const ActivitySchema = z.object({
     id: z.string(),
     name: z.string().min(1, "Activity name is required"),
     accountable: z.string().min(1, "Accountable person is required"),
-    currentDueDate: z.preprocess((arg) => {
-        if (typeof arg == "string" || arg instanceof Date) return new Date(arg);
-    }, z.date({ required_error: 'A due date is required.' })),
-    originalDueDate: z.preprocess((arg) => {
-        if (typeof arg == "string" || arg instanceof Date) return new Date(arg);
-    }, z.date()).optional(),
-    actualDate: z.preprocess((arg) => {
-        if (typeof arg == "string" || arg instanceof Date) return new Date(arg);
-    }, z.date()).optional(),
+    currentDueDate: z.date({ required_error: 'A due date is required.' }),
+    originalDueDate: z.date().optional(),
+    actualDate: z.date().optional(),
     status: ActivityStatusSchema.default('TODO'),
     isCritical: z.boolean().default(false),
     dateRevisionHistory: z.array(DateRevisionSchema).optional(),
@@ -50,9 +45,7 @@ export const TimeLogSchema = z.object({
     id: z.string(),
     userId: z.string(),
     hours: z.number(),
-    date: z.preprocess((arg) => {
-        if (typeof arg == "string" || arg instanceof Date) return new Date(arg);
-    }, z.date()),
+    date: z.date(),
     description: z.string(),
 });
 export type TimeLog = z.infer<typeof TimeLogSchema>;
@@ -65,9 +58,7 @@ export const ProjectSchema = z.object({
   name: z.string(),
   description: z.string().min(1, "Description is required"),
   clientName: z.string().min(1, "Client Name is required"),
-  startDate: z.preprocess((arg) => {
-    if (typeof arg == "string" || arg instanceof Date) return new Date(arg);
-    }, z.date({ required_error: 'A start date is required.' })).optional(),
+  startDate: z.date({ required_error: 'A start date is required.' }).optional(),
   poNumber: z.string().optional(),
   poAmount: z.coerce.number().optional(),
   projectedHours: z.coerce.number().optional(),
