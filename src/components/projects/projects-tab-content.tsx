@@ -44,7 +44,7 @@ export const ProjectsTabContent = () => {
           const parsedProjects = JSON.parse(storedProjects).map((p: any) => ({
             ...p,
             startDate: p.startDate ? new Date(p.startDate) : undefined,
-            activities: p.activities.map((a:any) => ({...a, currentDueDate: new Date(a.currentDueDate)}))
+            activities: (p.activities || []).map((a:any) => ({...a, currentDueDate: new Date(a.currentDueDate)}))
           }))
           setProjects(parsedProjects);
         } else {
