@@ -12,19 +12,21 @@ import { Edit, PlusCircle, Trash2 } from 'lucide-react';
 import { AlertDialog, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { DeleteConfirmationDialog } from '@/components/shared/delete-confirmation-dialog';
 import { ProjectForm } from './project-form';
+import { cn } from '@/lib/utils';
 
 const initialProjects: Project[] = [
   {
     id: '1',
     projectNumber: "ED252631",
     name: "3 Ta...",
-    description: "3 Ta...",
+    description: "3 Tank GA and fabrication",
     priority: "Medium",
-    clientName: "Client A",
-    status: "In Progress",
+    clientName: "Praj Industries",
+    status: "ACTIVE",
     activities: [],
     timeLogs: [],
     paymentMilestones: [],
+    startDate: new Date(),
   },
 ];
 
@@ -126,13 +128,27 @@ export const ProjectsTabContent = () => {
         toast({ title: `Project ${isNew ? 'created' : 'updated'}!`});
     };
 
+    const getStatusClass = (status: string) => {
+      switch (status.toUpperCase()) {
+        case 'ACTIVE':
+        case 'IN PROGRESS':
+          return 'bg-blue-500 text-white';
+        case 'COMPLETED':
+          return 'bg-green-500 text-white';
+        case 'ON HOLD':
+          return 'bg-yellow-500 text-white';
+        default:
+          return 'bg-gray-500 text-white';
+      }
+    };
+
     return (
       <>
-        <div className="flex items-center justify-between">
+        <div className="flex items-center justify-between mb-6">
           <div>
             <h1 className="text-3xl font-bold tracking-tight">Projects</h1>
             <p className="text-muted-foreground">
-              Here are all your projects.
+              Manage all your ongoing and completed projects.
             </p>
           </div>
           {canManageProjects && (
@@ -182,7 +198,7 @@ export const ProjectsTabContent = () => {
                                 <TableCell>{project.projectNumber}</TableCell>
                                 <TableCell>{project.description}</TableCell>
                                 <TableCell>{project.clientName}</TableCell>
-                                <TableCell><Badge>{project.status}</Badge></TableCell>
+                                <TableCell><Badge className={cn('uppercase', getStatusClass(project.status || ''))}>{project.status}</Badge></TableCell>
                                 <TableCell>
                                     {canManageProjects && (
                                         <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>
