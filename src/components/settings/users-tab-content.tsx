@@ -111,14 +111,14 @@ export const UsersTabContent = () => {
                     return;
                 }
                 
-                // Call the secure backend flow to create the auth user
+                // 1. Call the secure backend flow to create the auth user
                 const newUserRecord = await createUser({
                     email: userData.email,
                     password: password,
                     displayName: userData.username,
                 });
 
-                // Now save the user profile with permissions in Firestore
+                // 2. Now save the user profile with permissions in Firestore
                 const finalUserData: User = {
                     id: newUserRecord.uid,
                     username: userData.username,
@@ -127,6 +127,13 @@ export const UsersTabContent = () => {
                     permissions: userData.permissions as UserPermissions,
                 };
                 await db.saveUser(finalUserData);
+                
+                // 3. If admin, add to admin roles collection
+                if (finalUserData.role === 'Admin') {
+                    const firestore = getFirestore();
+                    const adminRoleRef = doc(firestore, 'roles_admin', finalUserData.id);
+                    await setDoc(adminRoleRef, { isAdmin: true });
+                }
                 
                 toast({ title: "User created successfully." });
             }
