@@ -1,10 +1,13 @@
+'use client';
+
 import { ProjectCard } from "@/components/dashboard/project-card";
 import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
 import { PlusCircle } from "lucide-react";
+import { useEffect, useState } from "react";
 
 // Dummy data for now. In a real app, this would come from a database.
-const projects = [
+const initialProjects = [
   {
     id: '1',
     project_number: "PROJ-001",
@@ -43,7 +46,50 @@ const projects = [
   },
 ];
 
+type Project = (typeof initialProjects)[0];
+
 export default function DashboardPage() {
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+
+  useEffect(() => {
+    try {
+      const storedProjects = localStorage.getItem("projects");
+      if (storedProjects) {
+        setProjects(JSON.parse(storedProjects));
+      } else {
+        localStorage.setItem("projects", JSON.stringify(initialProjects));
+        setProjects(initialProjects);
+      }
+    } catch (error) {
+      console.error("Failed to access local storage or parse projects:", error);
+      // Fallback to initial data if local storage fails
+      setProjects(initialProjects);
+    } finally {
+      setIsLoading(false);
+    }
+  }, []);
+
+  if (isLoading) {
+    return (
+      <div className="space-y-6">
+        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
+          <div>
+            <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
+            <p className="text-muted-foreground">
+              An overview of your active projects.
+            </p>
+          </div>
+          <Button>
+            <PlusCircle className="mr-2" />
+            New Project
+          </Button>
+        </div>
+        <p>Loading projects...</p>
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
