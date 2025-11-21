@@ -111,69 +111,67 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const auth = getAuth();
     const firestore = getFirestore();
     try {
-      const allUsers = await db.getAllUsers();
-      const isFirstUser = allUsers.length === 0;
+        const allUsers = await db.getAllUsers();
+        const isFirstUser = allUsers.length === 0;
 
-      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-      const firebaseUser = userCredential.user;
-      await updateProfile(firebaseUser, { displayName: fullName });
+        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+        const firebaseUser = userCredential.user;
+        await updateProfile(firebaseUser, { displayName: fullName });
 
-      const newUser: User = {
-        id: firebaseUser.uid,
-        username: fullName,
-        email: firebaseUser.email!,
-        role: isFirstUser ? 'Admin' : 'Member',
-        permissions: {
-          canManageCustomers: isFirstUser,
-          canManageProjects: true,
-          canManageUsers: isFirstUser,
-          canViewFinancials: isFirstUser,
-          canUpdateActivityProgress: true,
-          canManageActivities: true,
-          canManageProjectCore: isFirstUser,
-        },
-      };
+        // Check if user document already exists (e.g., created by an admin)
+        const existingUserDoc = await getDoc(doc(firestore, 'users', firebaseUser.uid));
+        if (existingUserDoc.exists()) {
+            setUser(existingUserDoc.data() as User);
+            toast({ title: 'Welcome!' });
+            return true;
+        }
 
-      const userDocRef = doc(firestore, 'users', newUser.id);
-      
-      // Use setDoc for single-document creation, with error handling
-      setDoc(userDocRef, newUser).catch((serverError) => {
-        const permissionError = new FirestorePermissionError({
-          path: userDocRef.path,
-          operation: 'create',
-          requestResourceData: newUser,
-        });
-        errorEmitter.emit('permission-error', permissionError);
-      });
-      
-      if (isFirstUser) {
-        const adminRoleRef = doc(firestore, 'roles_admin', newUser.id);
-        // Use setDoc for single-document creation, with error handling
-        setDoc(adminRoleRef, { isAdmin: true }).catch((serverError) => {
-          const permissionError = new FirestorePermissionError({
-            path: adminRoleRef.path,
-            operation: 'create',
-            requestResourceData: { isAdmin: true },
-          });
-          errorEmitter.emit('permission-error', permissionError);
-        });
-      }
+        // If no document exists, create one. This is the standard signup flow.
+        const newUser: User = {
+            id: firebaseUser.uid,
+            username: fullName,
+            email: firebaseUser.email!,
+            role: isFirstUser ? 'Admin' : 'Member',
+            permissions: {
+            canManageCustomers: isFirstUser,
+            canManageProjects: true,
+            canManageUsers: isFirstUser,
+            canViewFinancials: isFirstUser,
+            canUpdateActivityProgress: true,
+            canManageActivities: true,
+            canManageProjectCore: isFirstUser,
+            },
+        };
 
-      setUser(newUser);
-      toast({ title: 'Signup Successful' });
-      return true;
+        const userDocRef = doc(firestore, 'users', newUser.id);
+        
+        await setDoc(userDocRef, newUser);
+        
+        if (isFirstUser) {
+            const adminRoleRef = doc(firestore, 'roles_admin', newUser.id);
+            await setDoc(adminRoleRef, { isAdmin: true });
+        }
+
+        setUser(newUser);
+        toast({ title: 'Signup Successful' });
+        return true;
 
     } catch (error: any) {
-      let description = "Could not create account.";
-       if (error.code === 'auth/email-already-in-use') {
-           description = "This email is already in use. Please use a different email or log in.";
-       }
-      toast({
-        variant: "destructive",
-        title: "Signup Failed",
-        description: description,
-      });
-      return false;
+        let description = "Could not create account.";
+        if (error.code === 'auth/email-already-in-use') {
+            description = "This email is already in use. Please use a different email or log in.";
+        } else if (error.name === 'FirebaseError' && error.message.includes('permission-denied')) {
+            // This can happen if rules are strict and the user isn't allowed to create their own profile.
+            // In our case, the rules allow it, but this is good practice.
+            description = "You do not have permission to create a user profile. Please contact an administrator.";
+        }
+        
+        toast({
+            variant: "destructive",
+            title: "Signup Failed",
+            description: description,
+        });
+        return false;
     }
   };
 
