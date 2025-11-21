@@ -60,6 +60,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
         ...project,
         startDate: project.startDate ? new Date(project.startDate) : new Date(),
         activities: (project.activities || []).map(a => ({...a, currentDueDate: new Date(a.currentDueDate)})),
+        milestones: (project.milestones || []).map(m => ({...m}))
     } : {
       id: crypto.randomUUID(),
       projectNumber: `PROJ-${Math.floor(1000 + Math.random() * 9000)}`,
@@ -94,10 +95,14 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
   const onSubmit = async (data: Project) => {
     try {
         data.name = data.description.substring(0, 20) + '...';
+        if (project?.id) {
+          data.id = project.id; // Ensure existing ID is preserved on edit
+        }
         await db.saveProject(data);
         toast({ title: `Project ${project ? 'updated' : 'created'}.`});
         onSave();
     } catch(error) {
+        console.error("Failed to save project:", error);
         toast({ variant: 'destructive', title: 'Error saving project.' });
     }
   };
