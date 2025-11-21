@@ -7,11 +7,13 @@ export type Priority = z.infer<typeof PrioritySchema>;
 export const ActivityStatusSchema = z.enum(['TODO', 'IN_PROGRESS', 'DONE']);
 export type ActivityStatus = z.infer<typeof ActivityStatusSchema>;
 
+const dateSchema = z.union([z.date(), z.string().datetime()]);
+
 export const DateRevisionSchema = z.object({
   type: z.enum(['EXPECTED_DATE_CHANGE', 'DELAY_REASON']),
-  previousDate: z.date(),
-  newDate: z.date(),
-  changedOn: z.date(),
+  previousDate: dateSchema,
+  newDate: dateSchema,
+  changedOn: dateSchema,
   reason: z.string(),
 });
 export type DateRevision = z.infer<typeof DateRevisionSchema>;
@@ -20,9 +22,9 @@ export const ActivitySchema = z.object({
     id: z.string(),
     name: z.string().min(1, "Activity name is required"),
     accountable: z.string().min(1, "Accountable person is required"),
-    currentDueDate: z.date({ required_error: 'A due date is required.' }),
-    originalDueDate: z.date().optional(),
-    actualDate: z.date().optional(),
+    currentDueDate: dateSchema,
+    originalDueDate: dateSchema.optional(),
+    actualDate: dateSchema.optional(),
     status: ActivityStatusSchema.default('TODO'),
     isCritical: z.boolean().default(false),
     dateRevisionHistory: z.array(DateRevisionSchema).optional(),
@@ -45,7 +47,7 @@ export const TimeLogSchema = z.object({
     id: z.string(),
     userId: z.string(),
     hours: z.number(),
-    date: z.date(),
+    date: dateSchema,
     description: z.string(),
 });
 export type TimeLog = z.infer<typeof TimeLogSchema>;
@@ -58,7 +60,7 @@ export const ProjectSchema = z.object({
   name: z.string(),
   description: z.string().min(1, "Description is required"),
   clientName: z.string().min(1, "Client Name is required"),
-  startDate: z.date({ required_error: 'A start date is required.' }).optional(),
+  startDate: dateSchema.optional(),
   poNumber: z.string().optional(),
   poAmount: z.coerce.number().optional(),
   projectedHours: z.coerce.number().optional(),
@@ -129,7 +131,7 @@ export type InvoiceLine = z.infer<typeof invoiceLineSchema>;
 
 export const paymentSchema = z.object({
   id: z.string(),
-  paymentDate: z.date(),
+  paymentDate: dateSchema,
   amount: z.number(),
   reference: z.string().optional(),
 });
@@ -147,8 +149,8 @@ export const invoiceSchema = z.object({
   projectId: z.string(),
   invoiceNumber: z.string(),
   type: z.enum(['PROFORMA', 'TAX']),
-  issueDate: z.date(),
-  dueDate: z.date(),
+  issueDate: dateSchema,
+  dueDate: dateSchema,
   lines: z.array(invoiceLineSchema),
   status: z.enum(['DRAFT', 'SENT', 'PAID', 'PARTIALLY_PAID', 'CANCELLED']),
   payments: z.array(paymentSchema).optional().default([]),

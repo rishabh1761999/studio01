@@ -105,7 +105,24 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
   const onSubmit = async (data: Project) => {
     try {
         data.name = data.description.substring(0, 20) + '...';
-        await db.saveProject(data);
+        
+        // Create a deep copy to avoid mutating the original form data
+        const dataToSave = JSON.parse(JSON.stringify(data));
+
+        // Convert Date objects back to ISO strings for Firestore
+        if (dataToSave.startDate) {
+            dataToSave.startDate = new Date(dataToSave.startDate).toISOString();
+        }
+        if (dataToSave.activities) {
+            dataToSave.activities = dataToSave.activities.map((activity: any) => ({
+                ...activity,
+                currentDueDate: new Date(activity.currentDueDate).toISOString(),
+                ...(activity.originalDueDate && { originalDueDate: new Date(activity.originalDueDate).toISOString() }),
+                ...(activity.actualDate && { actualDate: new Date(activity.actualDate).toISOString() }),
+            }));
+        }
+
+        await db.saveProject(dataToSave);
         toast({ title: `Project ${project?.id ? 'updated' : 'created'}.`});
         onSave();
     } catch(error) {
