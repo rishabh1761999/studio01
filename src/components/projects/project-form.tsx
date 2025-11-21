@@ -70,21 +70,8 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
 
   const form = useForm<Project>({
     resolver: zodResolver(ProjectSchema),
-    defaultValues: project?.id 
-      ? { 
-          ...defaultNewProject, 
-          ...(project as Project),
-          startDate: project.startDate ? new Date(project.startDate) : new Date(),
-          activities: project.activities?.map(a => ({
-            ...a,
-            currentDueDate: a.currentDueDate ? new Date(a.currentDueDate) : new Date(),
-            originalDueDate: a.originalDueDate ? new Date(a.originalDueDate) : undefined,
-            actualDate: a.actualDate ? new Date(a.actualDate) : undefined,
-          })) || [],
-          milestones: project.milestones?.map(m => ({
-              ...m
-          })) || []
-        }
+    defaultValues: project?.id
+      ? { ...defaultNewProject, ...project } as Project
       : { ...defaultNewProject, id: uuidv4() },
   });
   
@@ -281,7 +268,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
               </div>
           </div>
 
-        {((canManageProjectCore && canManageActivities) || canManageActivities) && <Separator />}
+        <Separator />
 
         {canManageActivities && (
           <div>
@@ -438,3 +425,5 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
     </Form>
   );
 };
+
+    
