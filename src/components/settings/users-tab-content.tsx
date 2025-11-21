@@ -24,16 +24,26 @@ import { Badge } from '@/components/ui/badge';
 import { AlertDialog, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { DeleteConfirmationDialog } from '@/components/shared/delete-confirmation-dialog';
 import { Edit, PlusCircle, Trash2 } from 'lucide-react';
+import { getAuth, createUserWithEmailAndPassword } from "firebase/auth";
+import { getFirestore, collection, getDocs, doc, setDoc, deleteDoc } from 'firebase/firestore';
 
 const db = {
     getAllUsers: async (): Promise<User[]> => {
-        const storedUsers = localStorage.getItem('users');
-        return storedUsers ? JSON.parse(storedUsers) : [];
+        const firestore = getFirestore();
+        const usersCol = collection(firestore, 'users');
+        const userSnapshot = await getDocs(usersCol);
+        return userSnapshot.docs.map(doc => doc.data() as User);
+    },
+    saveUser: async (user: Partial<User>): Promise<void> => {
+        const firestore = getFirestore();
+        if (!user.id) throw new Error("User ID is required");
+        await setDoc(doc(firestore, 'users', user.id), user, { merge: true });
     },
     deleteUser: async (userId: string): Promise<void> => {
-        let users: User[] = await db.getAllUsers();
-        users = users.filter(u => u.id !== userId);
-        localStorage.setItem('users', JSON.stringify(users));
+        const firestore = getFirestore();
+        await deleteDoc(doc(firestore, 'users', userId));
+        // Note: This does not delete the user from Firebase Auth.
+        // That would require a backend function.
     }
 }
 
@@ -43,20 +53,11 @@ export const UsersTabContent = () => {
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [selectedUser, setSelectedUser] = useState<User | null>(null);
     const { toast } = useToast();
+    const auth = getAuth();
 
     const loadUsers = useCallback(async () => {
         const userList = await db.getAllUsers();
-        if (userList.length === 0) {
-            // Initialize with default users if local storage is empty
-            const initialUsers: User[] = [
-                { id: '1', username: 'admin', password: 'password', role: 'Admin', permissions: { canManageCustomers: true, canManageProjects: true, canManageUsers: true, canViewFinancials: true } },
-                { id: '2', username: 'member', password: 'password', role: 'Member', permissions: { canManageCustomers: true, canManageProjects: true, canManageUsers: false, canViewFinancials: false } }
-            ];
-            localStorage.setItem('users', JSON.stringify(initialUsers));
-            setUsers(initialUsers);
-        } else {
-            setUsers(userList);
-        }
+        setUsers(userList);
     }, []);
 
     useEffect(() => {
@@ -76,17 +77,42 @@ export const UsersTabContent = () => {
     const handleDelete = async (userId: string) => {
         try {
             await db.deleteUser(userId);
-            toast({ title: "User deleted successfully." });
+            toast({ title: "User document deleted." });
+            // Note: This doesn't delete the Firebase Auth user, only the Firestore record.
             loadUsers();
         } catch (error) {
             toast({ variant: 'destructive', title: "Error deleting user." });
         }
     };
     
-    const onFormSave = () => {
-        setIsFormOpen(false);
-        setSelectedUser(null);
-        loadUsers();
+    const onFormSave = async (userData: Partial<User>, password?: string) => {
+        try {
+            if (user?.id) { // Editing existing user
+                await db.saveUser(userData);
+                toast({ title: "User updated successfully." });
+            } else { // Creating new user
+                if (!password || !userData.email || !userData.username) {
+                    toast({ variant: 'destructive', title: "Email, username, and password are required for new users." });
+                    return;
+                }
+                const userCredential = await createUserWithEmailAndPassword(auth, userData.email, password);
+                const newUserId = userCredential.user.uid;
+                const finalUserData: User = {
+                    id: newUserId,
+                    username: userData.username,
+                    email: userData.email,
+                    role: userData.role || 'Member',
+                    permissions: userData.permissions!,
+                };
+                await db.saveUser(finalUserData);
+                toast({ title: "User created successfully." });
+            }
+            setIsFormOpen(false);
+            setSelectedUser(null);
+            loadUsers();
+        } catch(e: any) {
+            toast({ variant: 'destructive', title: "Error saving user.", description: e.message });
+        }
     };
 
     return (
@@ -115,6 +141,7 @@ export const UsersTabContent = () => {
                     <TableHeader>
                         <TableRow>
                             <TableHead>Username</TableHead>
+                            <TableHead>Email</TableHead>
                             <TableHead>Role</TableHead>
                             <TableHead>Actions</TableHead>
                         </TableRow>
@@ -123,6 +150,7 @@ export const UsersTabContent = () => {
                         {users.map((user) => (
                             <TableRow key={user.id}>
                                 <TableCell>{user.username}</TableCell>
+                                <TableCell>{user.email}</TableCell>
                                 <TableCell><Badge variant={user.role === 'Admin' ? 'destructive' : 'secondary'}>{user.role}</Badge></TableCell>
                                 <TableCell>
                                     <div className="flex gap-2">

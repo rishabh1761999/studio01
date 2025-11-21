@@ -13,13 +13,15 @@ import { AlertDialog, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { DeleteConfirmationDialog } from '@/components/shared/delete-confirmation-dialog';
 import { ProjectForm } from './project-form';
 import { cn } from '@/lib/utils';
+import { useAuth } from '@/components/auth/auth-provider';
+import { getFirestore, deleteDoc, doc } from 'firebase/firestore';
+
 
 // This is a mock DB call
 const db = {
     deleteProject: async (projectId: string) => {
-        let projects = JSON.parse(localStorage.getItem('projects') || '[]');
-        projects = projects.filter((p: Project) => p.id !== projectId);
-        localStorage.setItem('projects', JSON.stringify(projects));
+        const firestore = getFirestore();
+        await deleteDoc(doc(firestore, 'projects', projectId));
     }
 }
 
@@ -27,14 +29,16 @@ interface ProjectsTabContentProps {
     projects: Project[];
     isLoading: boolean;
     loadProjects: () => void;
-    canManageProjects: boolean;
 }
 
-export const ProjectsTabContent = ({ projects, isLoading, loadProjects, canManageProjects }: ProjectsTabContentProps) => {
+export const ProjectsTabContent = ({ projects, isLoading, loadProjects }: ProjectsTabContentProps) => {
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [selectedProject, setSelectedProject] = useState<Partial<Project> | null>(null);
     const { toast } = useToast();
     const router = useRouter();
+    const { user } = useAuth();
+    const canManageProjects = user?.permissions.canManageProjects;
+
 
     const handleAddNew = () => {
         if (!canManageProjects) {

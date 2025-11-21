@@ -6,6 +6,7 @@ import {
   Users,
   Briefcase,
   Settings,
+  LogOut,
 } from 'lucide-react';
 import {
   Sidebar,
@@ -16,6 +17,7 @@ import {
   SidebarMenuButton,
   SidebarFooter,
   SidebarInset,
+  SidebarProvider,
   SidebarTrigger
 } from '@/components/ui/sidebar';
 import Link from 'next/link';
@@ -25,23 +27,11 @@ import { ProjectsTabContent } from '@/components/projects/projects-tab-content';
 import { CustomerTabContent } from '@/components/customers/customer-tab-content';
 import { SettingsContent } from '@/components/settings/settings-content';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
-import { Button } from '@/components/ui/button';
 import { type Project, type Vendor } from '@/lib/types';
 import { useRouter } from 'next/navigation';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-
-// Mock user with full permissions since auth is removed
-const mockUser = {
-  email: 'admin@promaestro.app',
-  initials: 'A',
-  permissions: {
-    canManageCustomers: true,
-    canManageUsers: true,
-    canManageProjects: true,
-    canViewFinancials: true,
-  }
-};
-
+import { useAuth } from '@/components/auth/auth-provider';
+import { getFirestore, collection, getDocs } from 'firebase/firestore';
 
 export default function ProjectsPage() {
   const [activeSection, setActiveSection] = useState('dashboard');
@@ -49,50 +39,43 @@ export default function ProjectsPage() {
   const [vendors, setVendors] = useState<Vendor[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const router = useRouter();
+  const { user, logout } = useAuth();
 
   const [sortBy, setSortBy] = useState<keyof Project | 'priority'>('priority');
   const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
 
 
-  const loadProjects = useCallback(() => {
-    try {
-      const storedProjects = localStorage.getItem("projects");
-      if (storedProjects) {
-        const parsedProjects = JSON.parse(storedProjects).map((p: any) => ({
-          ...p,
-          startDate: p.startDate ? new Date(p.startDate) : undefined,
-          activities: (p.activities || []).map((a:any) => ({...a, currentDueDate: new Date(a.currentDueDate)}))
-        }));
-        setProjects(parsedProjects);
-      } else {
-        setProjects([]); // No initial projects
-      }
-    } catch (error) {
-      console.error("Failed to load projects:", error);
-      setProjects([]);
-    }
+  const loadProjects = useCallback(async () => {
+    const firestore = getFirestore();
+    const projectsCol = collection(firestore, 'projects');
+    const projectSnapshot = await getDocs(projectsCol);
+    const projectList = projectSnapshot.docs.map(doc => {
+      const data = doc.data() as Project;
+      return {
+        ...data,
+        startDate: data.startDate ? new Date((data.startDate as any).seconds * 1000) : new Date(),
+        activities: (data.activities || []).map(a => ({...a, currentDueDate: new Date((a.currentDueDate as any).seconds * 1000)}))
+      };
+    });
+    setProjects(projectList);
   }, []);
 
-  const loadVendors = useCallback(() => {
-    try {
-      const storedVendors = localStorage.getItem("vendors");
-      if (storedVendors) {
-        setVendors(JSON.parse(storedVendors));
-      } else {
-        setVendors([]); // No initial vendors
-      }
-    } catch (error) {
-      console.error("Failed to load vendors:", error);
-      setVendors([]);
-    }
+  const loadVendors = useCallback(async () => {
+    const firestore = getFirestore();
+    const vendorsCol = collection(firestore, 'vendors');
+    const vendorSnapshot = await getDocs(vendorsCol);
+    const vendorList = vendorSnapshot.docs.map(doc => doc.data() as Vendor);
+    setVendors(vendorList);
   }, []);
 
 
   useEffect(() => {
-    setIsLoading(true);
-    loadProjects();
-    loadVendors();
-    setIsLoading(false);
+    const loadData = async () => {
+        setIsLoading(true);
+        await Promise.all([loadProjects(), loadVendors()]);
+        setIsLoading(false);
+    }
+    loadData();
   }, [loadProjects, loadVendors]);
 
   const handleProjectClick = (projectId: string) => {
@@ -121,7 +104,6 @@ export default function ProjectsPage() {
                   projects={projects}
                   isLoading={isLoading}
                   loadProjects={loadProjects}
-                  canManageProjects={mockUser.permissions.canManageProjects}
                />;
       case 'customers':
         return <CustomerTabContent 
@@ -142,7 +124,12 @@ export default function ProjectsPage() {
     }
   };
   
+  if (!user) {
+    return null; // Or a loading spinner, this is handled by AuthProvider redirect
+  }
+  
   return (
+    <SidebarProvider>
     <div className="flex min-h-screen bg-background">
       <Sidebar className='border-r bg-sidebar text-sidebar-foreground'>
         <SidebarHeader className="p-4">
@@ -175,7 +162,7 @@ export default function ProjectsPage() {
                 <span className='group-data-[state=collapsed]:hidden'>Projects</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
-            {mockUser.permissions.canManageCustomers && (
+            {user.permissions.canManageCustomers && (
               <SidebarMenuItem>
                 <SidebarMenuButton
                   onClick={() => setActiveSection('customers')}
@@ -188,7 +175,7 @@ export default function ProjectsPage() {
                 </SidebarMenuButton>
               </SidebarMenuItem>
             )}
-            {mockUser.permissions.canManageUsers && (
+            {user.permissions.canManageUsers && (
               <SidebarMenuItem>
                 <SidebarMenuButton
                   onClick={() => setActiveSection('settings')}
@@ -204,12 +191,20 @@ export default function ProjectsPage() {
           </SidebarMenu>
         </SidebarContent>
         <SidebarFooter className='p-2 mt-auto'>
-            <div className="flex items-center gap-2 group-data-[state=expanded]:border-t group-data-[state=expanded]:border-sidebar-border group-data-[state=expanded]:pt-2">
+            <SidebarMenu>
+                <SidebarMenuItem>
+                    <SidebarMenuButton onClick={logout} className="justify-start">
+                        <LogOut />
+                        <span className='group-data-[state=collapsed]:hidden'>Logout</span>
+                    </SidebarMenuButton>
+                </SidebarMenuItem>
+            </SidebarMenu>
+            <div className="flex items-center gap-2 group-data-[state=expanded]:border-t group-data-[state=expanded]:border-sidebar-border group-data-[state=expanded]:pt-2 mt-2">
               <Avatar className="h-8 w-8">
-                <AvatarFallback>{mockUser.initials}</AvatarFallback>
+                <AvatarFallback>{user.username.charAt(0).toUpperCase()}</AvatarFallback>
               </Avatar>
               <div className="flex flex-col group-data-[state=collapsed]:hidden">
-                <span className="text-sm font-semibold">{mockUser.email}</span>
+                <span className="text-sm font-semibold">{user.username}</span>
               </div>
             </div>
         </SidebarFooter>
@@ -251,5 +246,6 @@ export default function ProjectsPage() {
         </main>
       </SidebarInset>
     </div>
+    </SidebarProvider>
   );
 }

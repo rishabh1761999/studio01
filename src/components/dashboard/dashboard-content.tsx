@@ -29,19 +29,14 @@ import { TimesheetForm } from './timesheet-form';
 import { HoursSummary } from './hours-summary';
 import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
+import { getFirestore, setDoc, doc } from 'firebase/firestore';
+import { useAuth } from '@/components/auth/auth-provider';
 
 // This is a mock DB call
 const db = {
     saveProject: async (project: Project) => {
-        const projects = JSON.parse(localStorage.getItem('projects') || '[]');
-        const index = projects.findIndex((p: Project) => p.id === project.id);
-        if (index > -1) {
-            projects[index] = project;
-        } else {
-            projects.push(project);
-        }
-        localStorage.setItem('projects', JSON.stringify(projects));
-        return project;
+        const firestore = getFirestore();
+        await setDoc(doc(firestore, 'projects', project.id), project, { merge: true });
     }
 }
 
@@ -66,14 +61,7 @@ export const DashboardContent = ({ projects, onProjectClick, onSortChange, sortB
     const [overdueProject, setOverdueProject] = useState<Project | null>(null);
     const [timesheetProject, setTimesheetProject] = useState<Project | null>(null);
     const [summaryProject, setSummaryProject] = useState<Project | null>(null);
-
-    // Mock user for permissions
-    const user = {
-        id: 'mock-user-id',
-        permissions: {
-            canViewFinancials: true,
-        }
-    };
+    const { user } = useAuth();
 
 
     const sortedProjects = useMemo(() => {

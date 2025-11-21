@@ -108,7 +108,7 @@ export type UserRole = z.infer<typeof UserRoleSchema>;
 export const UserSchema = z.object({
     id: z.string(),
     username: z.string().min(1, "Username is required"),
-    password: z.string().min(1, "Password is required"),
+    email: z.string().email(),
     role: UserRoleSchema,
     permissions: UserPermissionsSchema,
 });

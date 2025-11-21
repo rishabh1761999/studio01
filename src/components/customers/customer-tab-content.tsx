@@ -18,18 +18,24 @@ import { AlertDialog, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { DeleteConfirmationDialog } from '@/components/shared/delete-confirmation-dialog';
 import { CustomerForm } from './customer-form';
 import { Download, Edit, FileUp, PlusCircle, Trash2, Upload } from 'lucide-react';
+import { getFirestore, writeBatch, doc, deleteDoc } from 'firebase/firestore';
+import { useAuth } from '@/components/auth/auth-provider';
+
 
 // This is a mock DB call
 const db = {
     saveAllVendors: async (vendors: Vendor[]) => {
-        const existingVendors = JSON.parse(localStorage.getItem('vendors') || '[]');
-        const updatedVendors = [...existingVendors, ...vendors];
-        localStorage.setItem('vendors', JSON.stringify(updatedVendors));
+        const firestore = getFirestore();
+        const batch = writeBatch(firestore);
+        vendors.forEach(vendor => {
+            const vendorRef = doc(firestore, 'vendors', vendor.id);
+            batch.set(vendorRef, vendor);
+        });
+        await batch.commit();
     },
     deleteVendor: async (vendorId: string) => {
-        let vendors = JSON.parse(localStorage.getItem('vendors') || '[]');
-        vendors = vendors.filter((v: Vendor) => v.id !== vendorId);
-        localStorage.setItem('vendors', JSON.stringify(vendors));
+        const firestore = getFirestore();
+        await deleteDoc(doc(firestore, 'vendors', vendorId));
     }
 }
 
@@ -40,10 +46,8 @@ export const CustomerTabContent = React.memo(({ loadVendors, vendors }: { loadVe
     const { toast } = useToast();
     const importCustomerInputRef = React.useRef<HTMLInputElement>(null);
     const [isImportDialogOpen, setIsImportDialogOpen] = React.useState(false);
-    
-    // Mock user permissions
-    const canManageCustomers = true;
-
+    const { user } = useAuth();
+    const canManageCustomers = user?.permissions.canManageCustomers;
 
     const handleEdit = (vendor: Vendor) => {
         if (!canManageCustomers) { toast({ variant: 'destructive', title: 'Permission Denied'}); return; }

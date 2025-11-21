@@ -16,23 +16,23 @@ import {
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { CalendarIcon, PlusCircle, Trash2 } from 'lucide-react';
+import { PlusCircle, Trash2 } from 'lucide-react';
 import { Separator } from '../ui/separator';
 import { useToast } from '@/hooks/use-toast';
 import { DateField } from '../shared/date-field';
+import { getFirestore, setDoc, doc, collection, getDocs } from 'firebase/firestore';
+import { v4 as uuidv4 } from 'uuid';
 
-// This is a mock DB call
 const db = {
     saveProject: async (project: Project) => {
-        const projects = JSON.parse(localStorage.getItem('projects') || '[]');
-        const index = projects.findIndex((p: Project) => p.id === project.id);
-        if (index > -1) {
-            projects[index] = project;
-        } else {
-            projects.push(project);
-        }
-        localStorage.setItem('projects', JSON.stringify(projects));
-        return project;
+        const firestore = getFirestore();
+        await setDoc(doc(firestore, 'projects', project.id), project, { merge: true });
+    },
+    getVendors: async (): Promise<Vendor[]> => {
+        const firestore = getFirestore();
+        const vendorsCol = collection(firestore, 'vendors');
+        const vendorSnapshot = await getDocs(vendorsCol);
+        return vendorSnapshot.docs.map(doc => doc.data() as Vendor);
     }
 }
 
@@ -48,21 +48,22 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
   const { toast } = useToast();
 
   useEffect(() => {
-    const storedVendors = localStorage.getItem('vendors');
-    if (storedVendors) {
-      setVendors(JSON.parse(storedVendors));
-    }
+    const fetchVendors = async () => {
+        const vendorList = await db.getVendors();
+        setVendors(vendorList);
+    };
+    fetchVendors();
   }, []);
 
   const form = useForm<Project>({
     resolver: zodResolver(ProjectSchema),
-    defaultValues: project ? {
+    defaultValues: project?.id ? {
         ...project,
         startDate: project.startDate ? new Date(project.startDate) : new Date(),
         activities: (project.activities || []).map(a => ({...a, currentDueDate: new Date(a.currentDueDate)})),
         milestones: (project.milestones || []).map(m => ({...m}))
     } : {
-      id: crypto.randomUUID(),
+      id: uuidv4(),
       projectNumber: `PROJ-${Math.floor(1000 + Math.random() * 9000)}`,
       name: "",
       description: '',
@@ -180,7 +181,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                         <FormItem>
                         <FormLabel>PO Number</FormLabel>
                         <FormControl>
-                            <Input {...field} value={field.value || ''}/>
+                            <Input {...field} />
                         </FormControl>
                         <FormMessage />
                         </FormItem>
@@ -193,7 +194,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                         <FormItem>
                         <FormLabel>PO Amount</FormLabel>
                         <FormControl>
-                            <Input type="number" {...field} value={field.value || 0}/>
+                            <Input type="number" {...field} />
                         </FormControl>
                         <FormMessage />
                         </FormItem>
@@ -208,7 +209,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                         <FormItem>
                         <FormLabel>Projected Hours</FormLabel>
                         <FormControl>
-                            <Input type="number" {...field} value={field.value || 0} />
+                            <Input type="number" {...field} />
                         </FormControl>
                         <FormMessage />
                         </FormItem>
@@ -268,7 +269,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                     <h2 className="text-xl font-semibold">Activities</h2>
                     <p className="text-sm text-muted-foreground">Define project tasks. Max 80 activities.</p>
                 </div>
-                <Button type="button" variant="outline" onClick={() => appendActivity({ id: crypto.randomUUID(), name: '', accountable: '', currentDueDate: new Date(), status: 'TODO' })}>
+                <Button type="button" variant="outline" onClick={() => appendActivity({ id: uuidv4(), name: '', accountable: '', currentDueDate: new Date(), status: 'TODO' })}>
                     <PlusCircle className="mr-2 h-4 w-4" /> Add Activity
                 </Button>
             </div>
@@ -322,7 +323,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
         <div>
             <div className="flex items-center justify-between mb-4">
                 <h2 className="text-xl font-semibold">Payment Milestones</h2>
-                 <Button type="button" variant="outline" onClick={() => appendMilestone({ id: crypto.randomUUID(), title: '', amount: 0, linkedActivityIds: [] })}>
+                 <Button type="button" variant="outline" onClick={() => appendMilestone({ id: uuidv4(), title: '', amount: 0, linkedActivityIds: [] })}>
                     <PlusCircle className="mr-2 h-4 w-4" /> Add Milestone
                 </Button>
             </div>

@@ -12,26 +12,38 @@ import { Button } from '@/components/ui/button';
 import { Separator } from '@/components/ui/separator';
 import { Download, Upload } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
+import { getFirestore, collection, getDocs, writeBatch, doc } from 'firebase/firestore';
 
 
 const db = {
     exportData: async () => {
+        const firestore = getFirestore();
         const dataToExport: Record<string, any> = {};
-        const keys = ['projects', 'vendors', 'users', 'organizationProfile'];
-        keys.forEach(key => {
-            const item = localStorage.getItem(key);
-            if (item) {
-                dataToExport[key] = JSON.parse(item);
-            }
-        });
+        const collections = ['projects', 'vendors', 'users', 'organization_profiles'];
+        
+        for (const colName of collections) {
+            const colRef = collection(firestore, colName);
+            const snapshot = await getDocs(colRef);
+            dataToExport[colName] = snapshot.docs.map(doc => ({ id: doc.id, ...doc.data() }));
+        }
+        
         return JSON.stringify(dataToExport, null, 2);
     },
     importData: async (jsonString: string) => {
+        const firestore = getFirestore();
         const importedData = JSON.parse(jsonString);
-        localStorage.clear();
-        Object.keys(importedData).forEach(key => {
-            localStorage.setItem(key, JSON.stringify(importedData[key]));
-        });
+        const batch = writeBatch(firestore);
+
+        for (const colName in importedData) {
+            if (Object.prototype.hasOwnProperty.call(importedData, colName)) {
+                const documents = importedData[colName];
+                for (const docData of documents) {
+                    const docRef = doc(firestore, colName, docData.id);
+                    batch.set(docRef, docData);
+                }
+            }
+        }
+        await batch.commit();
     }
 }
 
@@ -66,6 +78,8 @@ export const DataManagementTabContent = () => {
         reader.onload = async (e) => {
           try {
             const jsonString = e.target?.result as string;
+            // A simple check to see if it's a valid JSON
+            JSON.parse(jsonString);
             await db.importData(jsonString);
             toast({ title: "Data imported successfully! Reloading..." });
             

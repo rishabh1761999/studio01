@@ -18,6 +18,7 @@ import { useToast } from '@/hooks/use-toast';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '../ui/card';
 import { useEffect, useState } from 'react';
 import { Separator } from '../ui/separator';
+import { getFirestore, doc, getDoc, setDoc } from 'firebase/firestore';
 
 export const OrganizationProfileForm = () => {
   const { toast } = useToast();
@@ -26,7 +27,7 @@ export const OrganizationProfileForm = () => {
   const form = useForm<OrganizationProfile>({
     resolver: zodResolver(OrganizationProfileSchema),
     defaultValues: {
-      id: '1',
+      id: 'main-profile', // Use a fixed ID for the single profile
       companyName: '',
       address: '',
       gst: '',
@@ -39,17 +40,24 @@ export const OrganizationProfileForm = () => {
   });
 
   useEffect(() => {
-    const storedProfile = localStorage.getItem('organizationProfile');
-    if (storedProfile) {
-        const parsedProfile = JSON.parse(storedProfile);
-        setProfile(parsedProfile);
-        form.reset(parsedProfile);
-    }
+    const fetchProfile = async () => {
+        const firestore = getFirestore();
+        const profileDocRef = doc(firestore, 'organization_profiles', 'main-profile');
+        const docSnap = await getDoc(profileDocRef);
+        if (docSnap.exists()) {
+            const data = docSnap.data() as OrganizationProfile;
+            setProfile(data);
+            form.reset(data);
+        }
+    };
+    fetchProfile();
   }, [form]);
 
-  const onSubmit = (data: OrganizationProfile) => {
+  const onSubmit = async (data: OrganizationProfile) => {
     try {
-        localStorage.setItem('organizationProfile', JSON.stringify(data));
+        const firestore = getFirestore();
+        const profileDocRef = doc(firestore, 'organization_profiles', 'main-profile');
+        await setDoc(profileDocRef, data);
         toast({ title: "Organization profile updated!" });
     } catch (error) {
         toast({ variant: 'destructive', title: "Error saving profile." });
@@ -75,7 +83,7 @@ export const OrganizationProfileForm = () => {
                     <FormItem>
                       <FormLabel>Company Name</FormLabel>
                       <FormControl>
-                        <Input placeholder="Your Company Inc." {...field} value={field.value || ''}/>
+                        <Input placeholder="Your Company Inc." {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -88,7 +96,7 @@ export const OrganizationProfileForm = () => {
                     <FormItem>
                       <FormLabel>GST Number</FormLabel>
                       <FormControl>
-                        <Input placeholder="Your Company's GSTIN" {...field} value={field.value || ''}/>
+                        <Input placeholder="Your Company's GSTIN" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -103,7 +111,7 @@ export const OrganizationProfileForm = () => {
                 <FormItem>
                   <FormLabel>Company Address</FormLabel>
                   <FormControl>
-                    <Textarea placeholder="123 Business Rd, Suite 456, City, Country" {...field} value={field.value || ''}/>
+                    <Textarea placeholder="123 Business Rd, Suite 456, City, Country" {...field} />
                   </FormControl>
                   <FormMessage />
                 </FormItem>
@@ -121,7 +129,7 @@ export const OrganizationProfileForm = () => {
                     <FormItem>
                     <FormLabel>Bank Name</FormLabel>
                     <FormControl>
-                        <Input {...field} value={field.value || ''}/>
+                        <Input {...field} />
                     </FormControl>
                     <FormMessage />
                     </FormItem>
@@ -134,7 +142,7 @@ export const OrganizationProfileForm = () => {
                     <FormItem>
                     <FormLabel>Account Number</FormLabel>
                     <FormControl>
-                        <Input {...field} value={field.value || ''}/>
+                        <Input {...field} />
                     </FormControl>
                     <FormMessage />
                     </FormItem>
@@ -147,7 +155,7 @@ export const OrganizationProfileForm = () => {
                     <FormItem>
                     <FormLabel>IFSC Code</FormLabel>
                     <FormControl>
-                        <Input {...field} value={field.value || ''}/>
+                        <Input {...field} />
                     </FormControl>
                     <FormMessage />
                     </FormItem>
@@ -166,7 +174,7 @@ export const OrganizationProfileForm = () => {
                     <FormItem>
                       <FormLabel>Company Logo URL</FormLabel>
                       <FormControl>
-                        <Input placeholder="https://example.com/logo.png" {...field} value={field.value || ''}/>
+                        <Input placeholder="https://example.com/logo.png" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>
@@ -179,7 +187,7 @@ export const OrganizationProfileForm = () => {
                     <FormItem>
                       <FormLabel>Signature Image URL</FormLabel>
                       <FormControl>
-                        <Input placeholder="https://example.com/signature.png" {...field} value={field.value || ''}/>
+                        <Input placeholder="https://example.com/signature.png" {...field} />
                       </FormControl>
                       <FormMessage />
                     </FormItem>

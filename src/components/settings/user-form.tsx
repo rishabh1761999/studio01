@@ -19,18 +19,25 @@ import { Switch } from '@/components/ui/switch';
 import { Card, CardContent } from '../ui/card';
 
 interface UserFormProps {
-  user: User | null;
-  onSave: (user: User) => void;
+  user: Partial<User> | null;
+  onSave: (user: Partial<User>, password?: string) => void;
   onCancel: () => void;
 }
 
+// Separate schema for the form to handle optional password
+const UserFormSchema = UserSchema.extend({
+  password: z.string().optional(),
+});
+
+
 export const UserForm = ({ user, onSave, onCancel }: UserFormProps) => {
-  const form = useForm<User>({
-    resolver: zodResolver(UserSchema),
+  const form = useForm<Partial<User> & { password?: string }>({
+    resolver: zodResolver(UserFormSchema),
     defaultValues: {
-      id: user?.id || crypto.randomUUID(),
+      id: user?.id || undefined,
       username: user?.username || '',
-      password: user?.password || '',
+      email: user?.email || '',
+      password: '',
       role: user?.role || 'Member',
       permissions: user?.permissions || UserPermissionsSchema.parse({}),
     },
@@ -38,30 +45,49 @@ export const UserForm = ({ user, onSave, onCancel }: UserFormProps) => {
 
   const role = form.watch('role');
 
-  const onSubmit = (data: User) => {
+  const onSubmit = (data: Partial<User> & { password?: string }) => {
     if (data.role === 'Admin') {
       data.permissions = {
         canManageCustomers: true,
         canManageProjects: true,
         canManageUsers: true,
         canViewFinancials: true,
+        canUpdateActivityProgress: true,
+        canManageActivities: true,
+        canManageProjectCore: true
       };
     }
-    onSave(data);
+    const { password, ...userData } = data;
+    onSave(userData, password || undefined);
   };
 
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
-        <FormField
+         <FormField
           control={form.control}
           name="username"
           render={({ field }) => (
             <FormItem>
-              <FormLabel>Username</FormLabel>
+              <FormLabel>Full Name</FormLabel>
               <FormControl>
-                <Input {...field} />
+                <Input {...field} disabled={!!user} />
               </FormControl>
+               {user && <FormDescription>Username cannot be changed after creation.</FormDescription>}
+              <FormMessage />
+            </FormItem>
+          )}
+        />
+        <FormField
+          control={form.control}
+          name="email"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Email</FormLabel>
+              <FormControl>
+                <Input {...field} disabled={!!user} />
+              </FormControl>
+               {user && <FormDescription>Email cannot be changed after creation.</FormDescription>}
               <FormMessage />
             </FormItem>
           )}
@@ -146,6 +172,21 @@ export const UserForm = ({ user, onSave, onCancel }: UserFormProps) => {
                     <div className="space-y-0.5">
                       <FormLabel>View Financials</FormLabel>
                       <FormDescription>Can view project hours and financial summaries.</FormDescription>
+                    </div>
+                    <FormControl>
+                      <Switch checked={field.value} onCheckedChange={field.onChange} />
+                    </FormControl>
+                  </FormItem>
+                )}
+              />
+               <FormField
+                control={form.control}
+                name="permissions.canManageUsers"
+                render={({ field }) => (
+                  <FormItem className="flex flex-row items-center justify-between rounded-lg border p-3 shadow-sm">
+                    <div className="space-y-0.5">
+                      <FormLabel>Manage Users</FormLabel>
+                      <FormDescription>Can create, edit, and delete other users.</FormDescription>
                     </div>
                     <FormControl>
                       <Switch checked={field.value} onCheckedChange={field.onChange} />

@@ -15,19 +15,13 @@ import {
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { useToast } from '@/hooks/use-toast';
+import { getFirestore, setDoc, doc } from 'firebase/firestore';
 
 // This is a mock DB call
 const db = {
     saveVendor: async (vendor: Vendor) => {
-        const vendors = JSON.parse(localStorage.getItem('vendors') || '[]');
-        const index = vendors.findIndex((v: Vendor) => v.id === vendor.id);
-        if (index > -1) {
-            vendors[index] = vendor;
-        } else {
-            vendors.push(vendor);
-        }
-        localStorage.setItem('vendors', JSON.stringify(vendors));
-        return vendor;
+        const firestore = getFirestore();
+        await setDoc(doc(firestore, 'vendors', vendor.id), vendor, { merge: true });
     }
 }
 
@@ -85,7 +79,7 @@ export const CustomerForm = ({ vendor, onSave, onCancel }: VendorFormProps) => {
             <FormItem>
               <FormLabel>GST Number</FormLabel>
               <FormControl>
-                <Input {...field} value={field.value || ''} />
+                <Input {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -98,7 +92,7 @@ export const CustomerForm = ({ vendor, onSave, onCancel }: VendorFormProps) => {
             <FormItem>
               <FormLabel>Address</FormLabel>
               <FormControl>
-                <Textarea {...field} value={field.value || ''} />
+                <Textarea {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -111,7 +105,7 @@ export const CustomerForm = ({ vendor, onSave, onCancel }: VendorFormProps) => {
             <FormItem>
               <FormLabel>Contact Person</FormLabel>
               <FormControl>
-                <Input {...field} value={field.value || ''}/>
+                <Input {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -124,7 +118,7 @@ export const CustomerForm = ({ vendor, onSave, onCancel }: VendorFormProps) => {
             <FormItem>
               <FormLabel>Contact Number</FormLabel>
               <FormControl>
-                <Input {...field} value={field.value || ''}/>
+                <Input {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -137,7 +131,7 @@ export const CustomerForm = ({ vendor, onSave, onCancel }: VendorFormProps) => {
             <FormItem>
               <FormLabel>Email</FormLabel>
               <FormControl>
-                <Input type="email" {...field} value={field.value || ''} />
+                <Input type="email" {...field} />
               </FormControl>
               <FormMessage />
             </FormItem>
