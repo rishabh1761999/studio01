@@ -4,11 +4,13 @@
 import React, { createContext, useState, useEffect, useContext, ReactNode } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { getAuth, onAuthStateChanged, User as FirebaseUser, signOut, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile } from 'firebase/auth';
-import { getFirestore, doc, getDoc, setDoc, getDocs, collection, writeBatch } from 'firebase/firestore';
+import { getFirestore, doc, getDoc, setDoc, getDocs, collection } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase';
 import { User, UserPermissions, UserRole } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+import { FirestorePermissionError } from '@/firebase/errors';
+import { errorEmitter } from '@/firebase/error-emitter';
 
 interface AuthContextType {
   user: User | null;
@@ -118,52 +120,66 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     const auth = getAuth();
     const firestore = getFirestore();
     try {
-        const allUsers = await db.getAllUsers();
-        const isFirstUser = allUsers.length === 0;
+      const allUsers = await db.getAllUsers();
+      const isFirstUser = allUsers.length === 0;
 
-        const userCredential = await createUserWithEmailAndPassword(auth, email, password);
-        const firebaseUser = userCredential.user;
-        await updateProfile(firebaseUser, { displayName: fullName });
-        
-        const newUser: User = {
-            id: firebaseUser.uid,
-            username: fullName,
-            email: firebaseUser.email!,
-            role: isFirstUser ? 'Admin' : 'Member',
-            permissions: {
-                canManageCustomers: isFirstUser,
-                canManageProjects: true,
-                canManageUsers: isFirstUser,
-                canViewFinancials: isFirstUser,
-                canUpdateActivityProgress: true,
-                canManageActivities: true,
-                canManageProjectCore: isFirstUser
-            }
-        };
+      const userCredential = await createUserWithEmailAndPassword(auth, email, password);
+      const firebaseUser = userCredential.user;
+      await updateProfile(firebaseUser, { displayName: fullName });
 
-        const userDocRef = doc(firestore, "users", newUser.id);
-        const batch = writeBatch(firestore);
-        
-        batch.set(userDocRef, newUser);
+      const newUser: User = {
+        id: firebaseUser.uid,
+        username: fullName,
+        email: firebaseUser.email!,
+        role: isFirstUser ? 'Admin' : 'Member',
+        permissions: {
+          canManageCustomers: isFirstUser,
+          canManageProjects: true,
+          canManageUsers: isFirstUser,
+          canViewFinancials: isFirstUser,
+          canUpdateActivityProgress: true,
+          canManageActivities: true,
+          canManageProjectCore: isFirstUser,
+        },
+      };
 
-        if (isFirstUser) {
-            const adminRoleRef = doc(firestore, "roles_admin", newUser.id);
-            batch.set(adminRoleRef, { isAdmin: true });
-        }
-
-        await batch.commit();
-
-        setUser(newUser);
-        toast({ title: "Signup Successful" });
-        return true;
-    } catch (error: any) {
-        console.error("Signup error:", error);
-        toast({
-            variant: "destructive",
-            title: "Signup Failed",
-            description: error.message || "Could not create account.",
+      const userDocRef = doc(firestore, 'users', newUser.id);
+      
+      // Use setDoc for single-document creation, with error handling
+      setDoc(userDocRef, newUser).catch((serverError) => {
+        const permissionError = new FirestorePermissionError({
+          path: userDocRef.path,
+          operation: 'create',
+          requestResourceData: newUser,
         });
-        return false;
+        errorEmitter.emit('permission-error', permissionError);
+      });
+      
+      if (isFirstUser) {
+        const adminRoleRef = doc(firestore, 'roles_admin', newUser.id);
+        // Use setDoc for single-document creation, with error handling
+        setDoc(adminRoleRef, { isAdmin: true }).catch((serverError) => {
+          const permissionError = new FirestorePermissionError({
+            path: adminRoleRef.path,
+            operation: 'create',
+            requestResourceData: { isAdmin: true },
+          });
+          errorEmitter.emit('permission-error', permissionError);
+        });
+      }
+
+      setUser(newUser);
+      toast({ title: 'Signup Successful' });
+      return true;
+
+    } catch (error: any) {
+      console.error("Signup error:", error);
+      toast({
+        variant: "destructive",
+        title: "Signup Failed",
+        description: error.message || "Could not create account.",
+      });
+      return false;
     }
   };
 
