@@ -1295,4 +1295,3 @@ export default function ProjectDetailsPage() {
 }
 
     
-

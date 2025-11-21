@@ -16,7 +16,11 @@ const toDate = (timestamp: any): Date | undefined => {
 }
 
 const dateSchema = z.any().transform((val) => {
-    return toDate(val);
+    if (!val) return undefined;
+    if (val instanceof Date) return val;
+    if (val.toDate) return val.toDate(); // Firestore Timestamp
+    if (val.seconds) return new Date(val.seconds * 1000); // Firestore Timestamp (from JSON)
+    return new Date(val); // ISO string or other date string
 });
 
 export const DateRevisionSchema = z.object({
