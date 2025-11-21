@@ -1,9 +1,34 @@
-import { getFirestore, collection, getDocs, doc, setDoc, deleteDoc } from 'firebase/firestore';
+
+import { getFirestore, collection, getDocs, doc, setDoc, deleteDoc, getDoc, writeBatch } from 'firebase/firestore';
 import type { User, Project, Vendor } from './types';
 
-// This is a mock DB call
 export const db = {
     // USER-related functions
+    getUserById: async (userId: string): Promise<User | null> => {
+        const firestore = getFirestore();
+        const userRef = doc(firestore, 'users', userId);
+        const userDoc = await getDoc(userRef);
+        if (userDoc.exists()) {
+            // Also need to check if the user is an admin
+            const adminRoleRef = doc(firestore, 'roles_admin', userId);
+            const adminRoleDoc = await getDoc(adminRoleRef);
+            const userData = userDoc.data() as User;
+            if (adminRoleDoc.exists()) {
+                userData.role = 'Admin';
+                userData.permissions = {
+                    canManageCustomers: true,
+                    canManageProjects: true,
+                    canManageUsers: true,
+                    canViewFinancials: true,
+                    canUpdateActivityProgress: true,
+                    canManageActivities: true,
+                    canManageProjectCore: true,
+                };
+            }
+            return userData;
+        }
+        return null;
+    },
     getAllUsers: async (): Promise<User[]> => {
         const firestore = getFirestore();
         const usersCol = collection(firestore, 'users');
@@ -13,13 +38,30 @@ export const db = {
     saveUser: async (user: User): Promise<void> => {
         const firestore = getFirestore();
         if (!user.id) throw new Error("User ID is required");
+
+        const batch = writeBatch(firestore);
         const userRef = doc(firestore, 'users', user.id);
-        await setDoc(userRef, user, { merge: true });
+        batch.set(userRef, user, { merge: true });
+
+        const adminRoleRef = doc(firestore, 'roles_admin', user.id);
+        if (user.role === 'Admin') {
+            batch.set(adminRoleRef, { isAdmin: true });
+        } else {
+            batch.delete(adminRoleRef);
+        }
+        await batch.commit();
     },
     deleteUser: async (userId: string): Promise<void> => {
         const firestore = getFirestore();
+        const batch = writeBatch(firestore);
+        
         const userRef = doc(firestore, 'users', userId);
-        await deleteDoc(userRef);
+        batch.delete(userRef);
+
+        const adminRoleRef = doc(firestore, 'roles_admin', userId);
+        batch.delete(adminRoleRef);
+        
+        await batch.commit();
     },
 
     // PROJECT-related functions (example)
