@@ -24,9 +24,7 @@ import { Badge } from '@/components/ui/badge';
 import { AlertDialog, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { DeleteConfirmationDialog } from '@/components/shared/delete-confirmation-dialog';
 import { Edit, PlusCircle, Trash2 } from 'lucide-react';
-import { getAuth } from "firebase/auth";
 import { getFirestore, collection, getDocs, doc, setDoc, deleteDoc } from 'firebase/firestore';
-import { setDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { useFirebase } from '@/firebase';
 import { createUser } from '@/ai/flows/create-user-flow';
 
@@ -37,16 +35,16 @@ const db = {
         const userSnapshot = await getDocs(usersCol);
         return userSnapshot.docs.map(doc => doc.data() as User);
     },
-    saveUser: (user: User): void => {
+    saveUser: async (user: User): Promise<void> => {
         const firestore = getFirestore();
         if (!user.id) throw new Error("User ID is required");
         const userRef = doc(firestore, 'users', user.id);
-        setDocumentNonBlocking(userRef, user, { merge: true });
+        await setDoc(userRef, user, { merge: true });
     },
-    deleteUser: (userId: string): void => {
+    deleteUser: async (userId: string): Promise<void> => {
         const firestore = getFirestore();
         const userRef = doc(firestore, 'users', userId);
-        deleteDocumentNonBlocking(userRef);
+        await deleteDoc(userRef);
         // Note: This does not delete the user from Firebase Auth.
         // A proper solution would use a backend function to delete the auth user as well.
     }
@@ -81,7 +79,7 @@ export const UsersTabContent = () => {
 
     const handleDelete = async (userId: string) => {
         try {
-            db.deleteUser(userId);
+            await db.deleteUser(userId);
             toast({ title: "User document deleted." });
             // Note: This doesn't delete the Firebase Auth user, only the Firestore record.
             // A proper implementation would also call a backend function to delete the auth user.
@@ -104,7 +102,7 @@ export const UsersTabContent = () => {
                     ...userData,
                     permissions: userData.permissions as UserPermissions,
                 };
-                db.saveUser(finalUserData);
+                await db.saveUser(finalUserData);
                 toast({ title: "User updated successfully." });
 
             } else { // Creating new user
@@ -128,7 +126,7 @@ export const UsersTabContent = () => {
                     role: userData.role || 'Member',
                     permissions: userData.permissions as UserPermissions,
                 };
-                db.saveUser(finalUserData);
+                await db.saveUser(finalUserData);
                 
                 toast({ title: "User created successfully." });
             }
