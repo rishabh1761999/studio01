@@ -35,7 +35,7 @@ const defaultActivity: Omit<Activity, 'id'> = {
   dateRevisionHistory: [],
 };
 
-const defaultNewProject: Partial<Project> = {
+const defaultNewProject: Omit<Project, 'id'> = {
   projectNumber: `PROJ-${Math.floor(1000 + Math.random() * 9000)}`,
   description: '',
   clientName: '',
@@ -94,8 +94,11 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
           originalDueDate: a.originalDueDate ? new Date(a.originalDueDate) : undefined,
           actualDate: a.actualDate ? new Date(a.actualDate) : undefined,
         })) || [],
+        milestones: project.milestones?.map(m => ({
+            ...m
+        })) || []
       }
-      : { ...(defaultNewProject as Project), id: uuidv4() },
+      : { ...defaultNewProject, id: uuidv4() },
   });
 
   const { fields: activityFields, append: appendActivity, remove: removeActivity } = useFieldArray({
@@ -113,11 +116,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
   const onSubmit = async (data: Project) => {
     try {
         const dataToSave: Project = JSON.parse(JSON.stringify(data));
-
-        dataToSave.activities = (dataToSave.activities || []).map((activity: Activity) => ({
-            ...activity,
-        }));
-
+        
         await db.saveProject(dataToSave);
         toast({ title: `Project ${project?.id ? 'updated' : 'created'}.`});
         onSave();
@@ -273,7 +272,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                               <FormControl>
                               <SelectTrigger>
                                   <SelectValue placeholder="Set priority" />
-                              </Trigger>
+                              </SelectTrigger>
                               </FormControl>
                               <SelectContent>
                               <SelectItem value="Low">Low</SelectItem>
