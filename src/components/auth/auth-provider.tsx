@@ -7,16 +7,7 @@ import { getFirestore, doc, getDoc, setDoc, getDocs, collection } from 'firebase
 import { initializeFirebase } from '@/firebase';
 import { User, UserPermissions, UserRole } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
-
-interface AuthContextType {
-  user: User | null;
-  loading: boolean;
-  login: (email: string, password: string) => Promise<boolean>;
-  signup: (fullName: string, email: string, password: string) => Promise<boolean>;
-  logout: () => void;
-}
-
-const AuthContext = createContext<AuthContextType | undefined>(undefined);
+import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 
 const db = {
     getUserById: async (userId: string) => {
@@ -31,9 +22,10 @@ const db = {
         const userSnapshot = await getDocs(usersCol);
         return userSnapshot.docs.map(doc => doc.data() as User);
     },
-    saveUser: async (user: User) => {
+    saveUser: (user: User) => {
         const firestore = getFirestore();
-        await setDoc(doc(firestore, 'users', user.id), user);
+        const userRef = doc(firestore, 'users', user.id);
+        setDocumentNonBlocking(userRef, user, { merge: true });
     }
 }
 
@@ -131,7 +123,7 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             }
         };
 
-        await db.saveUser(newUser);
+        db.saveUser(newUser);
         setUser(newUser);
         toast({ title: "Signup Successful" });
         return true;

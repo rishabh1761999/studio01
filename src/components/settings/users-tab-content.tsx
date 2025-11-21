@@ -26,6 +26,7 @@ import { DeleteConfirmationDialog } from '@/components/shared/delete-confirmatio
 import { Edit, PlusCircle, Trash2 } from 'lucide-react';
 import { getAuth, createUserWithEmailAndPassword } from "firebase/auth";
 import { getFirestore, collection, getDocs, doc, setDoc, deleteDoc } from 'firebase/firestore';
+import { setDocumentNonBlocking, deleteDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 
 const db = {
     getAllUsers: async (): Promise<User[]> => {
@@ -34,14 +35,16 @@ const db = {
         const userSnapshot = await getDocs(usersCol);
         return userSnapshot.docs.map(doc => doc.data() as User);
     },
-    saveUser: async (user: Partial<User>): Promise<void> => {
+    saveUser: (user: Partial<User>): void => {
         const firestore = getFirestore();
         if (!user.id) throw new Error("User ID is required");
-        await setDoc(doc(firestore, 'users', user.id), user, { merge: true });
+        const userRef = doc(firestore, 'users', user.id);
+        setDocumentNonBlocking(userRef, user, { merge: true });
     },
-    deleteUser: async (userId: string): Promise<void> => {
+    deleteUser: (userId: string): void => {
         const firestore = getFirestore();
-        await deleteDoc(doc(firestore, 'users', userId));
+        const userRef = doc(firestore, 'users', userId);
+        deleteDocumentNonBlocking(userRef);
         // Note: This does not delete the user from Firebase Auth.
         // That would require a backend function.
     }
@@ -76,7 +79,7 @@ export const UsersTabContent = () => {
 
     const handleDelete = async (userId: string) => {
         try {
-            await db.deleteUser(userId);
+            db.deleteUser(userId);
             toast({ title: "User document deleted." });
             // Note: This doesn't delete the Firebase Auth user, only the Firestore record.
             loadUsers();
@@ -87,8 +90,8 @@ export const UsersTabContent = () => {
     
     const onFormSave = async (userData: Partial<User>, password?: string) => {
         try {
-            if (user?.id) { // Editing existing user
-                await db.saveUser(userData);
+            if (selectedUser?.id) { // Editing existing user
+                db.saveUser({...userData, id: selectedUser.id});
                 toast({ title: "User updated successfully." });
             } else { // Creating new user
                 if (!password || !userData.email || !userData.username) {
@@ -104,7 +107,7 @@ export const UsersTabContent = () => {
                     role: userData.role || 'Member',
                     permissions: userData.permissions!,
                 };
-                await db.saveUser(finalUserData);
+                db.saveUser(finalUserData);
                 toast({ title: "User created successfully." });
             }
             setIsFormOpen(false);
