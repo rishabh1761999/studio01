@@ -38,6 +38,24 @@ const db = {
     }
 }
 
+const defaultNewProject: Project = {
+  id: '',
+  projectNumber: `PROJ-${Math.floor(1000 + Math.random() * 9000)}`,
+  name: "",
+  description: '',
+  clientName: '',
+  startDate: new Date(),
+  poNumber: '',
+  poAmount: 0,
+  projectedHours: 0,
+  currency: 'INR',
+  priority: 'Medium',
+  status: 'ACTIVE',
+  activities: [],
+  milestones: [],
+  timeLogs: [],
+};
+
 
 interface ProjectFormProps {
   project: Partial<Project> | null;
@@ -67,25 +85,15 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
   const form = useForm<Project>({
     resolver: zodResolver(ProjectSchema),
     defaultValues: project?.id ? {
+      ...defaultNewProject,
       ...project,
       startDate: project.startDate ? new Date(project.startDate) : new Date(),
       activities: (project.activities || []).map(a => ({...a, currentDueDate: new Date(a.currentDueDate)})),
+      milestones: (project.milestones || []),
+      timeLogs: (project.timeLogs || []),
     } : {
+      ...defaultNewProject,
       id: uuidv4(),
-      projectNumber: `PROJ-${Math.floor(1000 + Math.random() * 9000)}`,
-      name: "",
-      description: '',
-      clientName: '',
-      startDate: new Date(),
-      poNumber: '',
-      poAmount: 0,
-      projectedHours: 0,
-      currency: 'INR',
-      priority: 'Medium',
-      status: 'ACTIVE',
-      activities: [],
-      milestones: [],
-      timeLogs: [],
     },
   });
 
@@ -105,17 +113,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
     try {
         data.name = data.description.substring(0, 20) + '...';
         
-        // Create a deep copy to avoid mutating the original form data
         const dataToSave = JSON.parse(JSON.stringify(data));
-        
-        // Convert Date objects back to ISO strings for Firestore
-        dataToSave.startDate = new Date(dataToSave.startDate).toISOString();
-        dataToSave.activities = dataToSave.activities.map((activity: any) => ({
-            ...activity,
-            currentDueDate: new Date(activity.currentDueDate).toISOString(),
-            ...(activity.originalDueDate && { originalDueDate: new Date(activity.originalDueDate).toISOString() }),
-            ...(activity.actualDate && { actualDate: new Date(activity.actualDate).toISOString() }),
-        }));
         
         await db.saveProject(dataToSave);
         toast({ title: `Project ${project?.id ? 'updated' : 'created'}.`});
@@ -191,7 +189,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                       render={({ field }) => (
                           <FormItem className="flex flex-col">
                               <FormLabel>Start Date</FormLabel>
-                              <DateField value={field.value} onChange={field.onChange} />
+                              <DateField value={new Date(field.value)} onChange={field.onChange} />
                               <FormMessage />
                           </FormItem>
                       )}
@@ -331,7 +329,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                           render={({ field }) => (
                                <FormItem className="flex flex-col">
                                   <FormLabel>Expected Date</FormLabel>
-                                  <DateField value={field.value} onChange={field.onChange} />
+                                  <DateField value={new Date(field.value)} onChange={field.onChange} />
                                   <FormMessage />
                               </FormItem>
                           )}

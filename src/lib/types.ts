@@ -7,7 +7,7 @@ export type Priority = z.infer<typeof PrioritySchema>;
 export const ActivityStatusSchema = z.enum(['TODO', 'IN_PROGRESS', 'DONE']);
 export type ActivityStatus = z.infer<typeof ActivityStatusSchema>;
 
-const dateSchema = z.union([z.date(), z.string().datetime()]);
+const dateSchema = z.union([z.date(), z.string()]);
 
 export const DateRevisionSchema = z.object({
   type: z.enum(['EXPECTED_DATE_CHANGE', 'DELAY_REASON']),
@@ -60,7 +60,7 @@ export const ProjectSchema = z.object({
   name: z.string(),
   description: z.string().min(1, "Description is required"),
   clientName: z.string().min(1, "Client Name is required"),
-  startDate: z.union([z.date(), z.string()]),
+  startDate: dateSchema,
   poNumber: z.string().optional(),
   poAmount: z.coerce.number().optional(),
   projectedHours: z.coerce.number().optional(),
