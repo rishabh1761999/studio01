@@ -62,38 +62,66 @@ import {
   SidebarInset,
 } from '@/components/ui/sidebar';
 import { Icons } from '@/components/icons';
+import { getFirestore, doc, getDoc, collection, getDocs, setDoc } from 'firebase/firestore';
 
 
-// This is a mock DB call
 const db = {
     getProjectById: async (id: string): Promise<Project | null> => {
-        const projects = JSON.parse(localStorage.getItem('projects') || '[]');
-        return projects.find((p: Project) => p.id === id) || null;
+        const firestore = getFirestore();
+        const projectDocRef = doc(firestore, 'projects', id);
+        const projectDoc = await getDoc(projectDocRef);
+        
+        if (!projectDoc.exists()) {
+            return null;
+        }
+
+        const data = projectDoc.data() as Project;
+        // Convert Firestore Timestamps to Date objects
+        return {
+            ...data,
+            startDate: data.startDate ? new Date((data.startDate as any).seconds * 1000) : new Date(),
+            activities: (data.activities || []).map(a => ({
+                ...a,
+                currentDueDate: a.currentDueDate ? new Date((a.currentDueDate as any).seconds * 1000) : new Date(),
+                originalDueDate: a.originalDueDate ? new Date((a.originalDueDate as any).seconds * 1000) : undefined,
+                actualDate: a.actualDate ? new Date((a.actualDate as any).seconds * 1000) : undefined,
+                dateRevisionHistory: (a.dateRevisionHistory || []).map(h => ({
+                    ...h,
+                    previousDate: new Date((h.previousDate as any).seconds * 1000),
+                    newDate: new Date((h.newDate as any).seconds * 1000),
+                    changedOn: new Date((h.changedOn as any).seconds * 1000),
+                }))
+            })),
+        };
     },
     getInvoicesForProject: async (projectId: string): Promise<Invoice[]> => {
-        const invoices = JSON.parse(localStorage.getItem('invoices') || '[]');
-        return invoices.filter((i: Invoice) => i.projectId === projectId);
+        const firestore = getFirestore();
+        const invoicesColRef = collection(firestore, 'projects', projectId, 'invoices');
+        const invoiceSnapshot = await getDocs(invoicesColRef);
+        return invoiceSnapshot.docs.map(doc => {
+            const data = doc.data() as Invoice;
+            // Convert Timestamps to Dates
+            return {
+                ...data,
+                issueDate: new Date((data.issueDate as any).seconds * 1000),
+                dueDate: new Date((data.dueDate as any).seconds * 1000),
+                payments: (data.payments || []).map(p => ({
+                    ...p,
+                    paymentDate: new Date((p.paymentDate as any).seconds * 1000)
+                }))
+            };
+        });
     },
     saveProject: async (project: Project) => {
-        const projects = JSON.parse(localStorage.getItem('projects') || '[]');
-        const index = projects.findIndex((p: Project) => p.id === project.id);
-        if (index > -1) {
-            projects[index] = project;
-        } else {
-            projects.push(project);
-        }
-        localStorage.setItem('projects', JSON.stringify(projects));
+        const firestore = getFirestore();
+        const projectRef = doc(firestore, 'projects', project.id);
+        await setDoc(projectRef, project, { merge: true });
         return project;
     },
-    saveInvoice: async (invoice: Invoice) => {
-        const invoices = JSON.parse(localStorage.getItem('invoices') || '[]');
-        const index = invoices.findIndex((i: Invoice) => i.id === invoice.id);
-        if (index > -1) {
-            invoices[index] = invoice;
-        } else {
-            invoices.push(invoice);
-        }
-        localStorage.setItem('invoices', JSON.stringify(invoices));
+    saveInvoice: async (projectId: string, invoice: Invoice) => {
+        const firestore = getFirestore();
+        const invoiceRef = doc(firestore, 'projects', projectId, 'invoices', invoice.id);
+        await setDoc(invoiceRef, invoice, { merge: true });
         return invoice;
     }
 }
@@ -625,14 +653,14 @@ export default function ProjectDetailsPage() {
 
   const handleUpdateInvoiceStatus = async (invoiceId: string, status: Invoice['status']) => {
       const invoice = invoices.find(inv => inv.id === invoiceId);
-      if (!invoice) return;
+      if (!invoice || !project) return;
       
       let updatedInvoice = {...invoice, status };
       if (status === 'SENT' && !invoice.issueDate) {
           updatedInvoice.issueDate = new Date();
       }
 
-      await db.saveInvoice(updatedInvoice);
+      await db.saveInvoice(project.id, updatedInvoice);
       setInvoices(invoices.map(inv => inv.id === invoiceId ? updatedInvoice : inv));
       toast({ title: `Invoice marked as ${status}`});
   };
@@ -660,7 +688,7 @@ export default function ProjectDetailsPage() {
 
       const updatedProject = {...project, milestones: updatedMilestones };
       await db.saveProject(updatedProject);
-      await db.saveInvoice(updatedInvoice);
+      await db.saveInvoice(project.id, updatedInvoice);
 
       setProject(updatedProject);
       setInvoices(invoices.map(inv => inv.id === invoiceId ? updatedInvoice : inv));
@@ -668,7 +696,7 @@ export default function ProjectDetailsPage() {
   };
 
   const handleRecordPayment = async (payment: Payment) => {
-    if (!selectedInvoiceForPayment) return;
+    if (!selectedInvoiceForPayment || !project) return;
     
     const invoice = selectedInvoiceForPayment;
     const updatedPayments = [...(invoice.payments || []), payment];
@@ -683,7 +711,7 @@ export default function ProjectDetailsPage() {
     }
     
     const updatedInvoice = { ...invoice, payments: updatedPayments, status: newStatus };
-    await db.saveInvoice(updatedInvoice);
+    await db.saveInvoice(project.id, updatedInvoice);
     setInvoices(invoices.map(inv => (inv.id === invoice.id ? updatedInvoice : inv)));
     toast({ title: 'Payment recorded successfully' });
     
@@ -1258,3 +1286,5 @@ export default function ProjectDetailsPage() {
     </SidebarProvider>
   );
 }
+
+    
