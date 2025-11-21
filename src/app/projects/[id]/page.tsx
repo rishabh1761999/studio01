@@ -66,6 +66,15 @@ import { Icons } from '@/components/icons';
 import { getFirestore, doc, getDoc, collection, getDocs, setDoc } from 'firebase/firestore';
 
 
+const toDate = (timestamp: any): Date | undefined => {
+    if (!timestamp) return undefined;
+    if (timestamp instanceof Date) return timestamp;
+    if (timestamp.toDate) return timestamp.toDate();
+    if (timestamp.seconds) return new Date(timestamp.seconds * 1000);
+    return new Date(timestamp);
+}
+
+
 const db = {
     getProjectById: async (id: string): Promise<Project | null> => {
         const firestore = getFirestore();
@@ -80,17 +89,17 @@ const db = {
         // Convert Firestore Timestamps to Date objects
         return {
             ...data,
-            startDate: data.startDate ? new Date((data.startDate as any).seconds * 1000) : new Date(),
+            startDate: toDate(data.startDate),
             activities: (data.activities || []).map(a => ({
                 ...a,
-                currentDueDate: a.currentDueDate ? new Date((a.currentDueDate as any).seconds * 1000) : new Date(),
-                originalDueDate: a.originalDueDate ? new Date((a.originalDueDate as any).seconds * 1000) : undefined,
-                actualDate: a.actualDate ? new Date((a.actualDate as any).seconds * 1000) : undefined,
+                currentDueDate: toDate(a.currentDueDate) || new Date(),
+                originalDueDate: toDate(a.originalDueDate),
+                actualDate: toDate(a.actualDate),
                 dateRevisionHistory: (a.dateRevisionHistory || []).map(h => ({
                     ...h,
-                    previousDate: new Date((h.previousDate as any).seconds * 1000),
-                    newDate: new Date((h.newDate as any).seconds * 1000),
-                    changedOn: new Date((h.changedOn as any).seconds * 1000),
+                    previousDate: toDate(h.previousDate) || new Date(),
+                    newDate: toDate(h.newDate) || new Date(),
+                    changedOn: toDate(h.changedOn) || new Date(),
                 }))
             })),
         };
@@ -104,11 +113,11 @@ const db = {
             // Convert Timestamps to Dates
             return {
                 ...data,
-                issueDate: new Date((data.issueDate as any).seconds * 1000),
-                dueDate: new Date((data.dueDate as any).seconds * 1000),
+                issueDate: toDate(data.issueDate) || new Date(),
+                dueDate: toDate(data.dueDate) || new Date(),
                 payments: (data.payments || []).map(p => ({
                     ...p,
-                    paymentDate: new Date((p.paymentDate as any).seconds * 1000)
+                    paymentDate: toDate(p.paymentDate) || new Date()
                 }))
             };
         });
@@ -890,7 +899,7 @@ export default function ProjectDetailsPage() {
                         </div>
                          <div className="flex flex-col gap-1">
                             <span className="text-muted-foreground">Start Date</span>
-                            <span className="font-semibold">{project.startDate ? format(new Date(project.startDate), "PPP") : 'N/A'}</span>
+                            <span className="font-semibold">{project.startDate ? format(toDate(project.startDate)!, "PPP") : 'N/A'}</span>
                         </div>
                         {canViewFinancials && (
                             <>
@@ -1293,3 +1302,4 @@ export default function ProjectDetailsPage() {
 }
 
     
+
