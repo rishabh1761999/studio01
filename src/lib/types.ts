@@ -7,21 +7,8 @@ export type Priority = z.infer<typeof PrioritySchema>;
 export const ActivityStatusSchema = z.enum(['TODO', 'IN_PROGRESS', 'DONE']);
 export type ActivityStatus = z.infer<typeof ActivityStatusSchema>;
 
-const toDate = (timestamp: any): Date | undefined => {
-    if (!timestamp) return undefined;
-    if (timestamp instanceof Date) return val;
-    if (typeof val === 'string' || typeof val === 'number') {
-        const date = new Date(val);
-        if (!isNaN(date.getTime())) {
-            return date;
-        }
-    }
-    if (timestamp.toDate) return timestamp.toDate();
-    if (timestamp.seconds) return new Date(timestamp.seconds * 1000);
-    return undefined;
-};
-
 const dateSchema = z.any().transform((val) => {
+    if (!val) return new Date(); // Return current date if val is null or undefined
     if (val instanceof Date) return val;
     if (typeof val === 'string' || typeof val === 'number') {
       const date = new Date(val);
@@ -29,7 +16,7 @@ const dateSchema = z.any().transform((val) => {
     }
     if (val && val.toDate) return val.toDate(); // Firestore Timestamp
     if (val && val.seconds) return new Date(val.seconds * 1000); // Firestore Timestamp from JSON
-    return new Date(); // Fallback
+    return new Date(); // Fallback for any other case
 });
 
 
@@ -45,7 +32,7 @@ export type DateRevision = z.infer<typeof DateRevisionSchema>;
 export const ActivitySchema = z.object({
     id: z.string(),
     name: z.string().min(1, "Activity name is required"),
-    accountable: z.string().min(1, "Accountable person is required"),
+    accountable: z.string().optional(),
     assignedUserId: z.string().optional(),
     allottedHours: z.coerce.number().optional(),
     currentDueDate: dateSchema,

@@ -29,7 +29,6 @@ import { db } from '@/lib/db';
 const defaultActivity = { 
   id: '', 
   name: '', 
-  accountable: '',
   assignedUserId: '',
   allottedHours: 0,
   currentDueDate: new Date(), 
@@ -109,10 +108,18 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
     try {
         data.name = data.description.substring(0, 20) + '...';
         
-        // This creates a clean object for Firestore, converting dates to ISO strings
-        const dataToSave = JSON.parse(JSON.stringify(data));
+        const dataToSave = {
+          ...data,
+          startDate: data.startDate ? (data.startDate as Date).toISOString() : new Date().toISOString(),
+          activities: (data.activities || []).map(activity => ({
+            ...activity,
+            currentDueDate: (activity.currentDueDate as Date).toISOString(),
+            originalDueDate: activity.originalDueDate ? (activity.originalDueDate as Date).toISOString() : undefined,
+            actualDate: activity.actualDate ? (activity.actualDate as Date).toISOString() : undefined,
+          }))
+        };
         
-        await db.saveProject(dataToSave);
+        await db.saveProject(dataToSave as Project);
         toast({ title: `Project ${project?.id ? 'updated' : 'created'}.`});
         onSave();
     } catch(error) {
