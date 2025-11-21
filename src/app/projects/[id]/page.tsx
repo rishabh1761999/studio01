@@ -1,4 +1,5 @@
 
+
 "use client";
 
 import React, { useState, useEffect, useCallback, useMemo } from 'react';
@@ -115,7 +116,11 @@ const db = {
     saveProject: async (project: Project) => {
         const firestore = getFirestore();
         const projectRef = doc(firestore, 'projects', project.id);
-        await setDoc(projectRef, project, { merge: true });
+        
+        // Firestore does not support `undefined` values. We need to clean the object.
+        const cleanedProject = JSON.parse(JSON.stringify(project));
+        
+        await setDoc(projectRef, cleanedProject, { merge: true });
         return project;
     },
     saveInvoice: async (projectId: string, invoice: Invoice) => {
