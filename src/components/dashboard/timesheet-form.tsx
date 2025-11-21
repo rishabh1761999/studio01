@@ -1,3 +1,4 @@
+
 'use client';
 
 import { useForm } from 'react-hook-form';
@@ -19,9 +20,13 @@ import { CalendarIcon } from 'lucide-react';
 import { Calendar } from '@/components/ui/calendar';
 import { cn } from '@/lib/utils';
 import { format } from 'date-fns';
-import { TimeLog } from '@/lib/types';
+import { TimeLog, type Project } from '@/lib/types';
+import { useAuth } from '../auth/auth-provider';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '../ui/select';
+import { useMemo } from 'react';
 
 const timeLogSchema = z.object({
+  activityId: z.string({ required_error: "Please select an activity." }),
   date: z.date({ required_error: 'A date is required.' }),
   hours: z.coerce.number().min(0.5, 'Must be at least 0.5 hours').max(24, 'Cannot log more than 24 hours'),
   description: z.string().min(1, 'Description is required'),
@@ -30,11 +35,18 @@ const timeLogSchema = z.object({
 type TimeLogFormValues = z.infer<typeof timeLogSchema>;
 
 interface TimesheetFormProps {
+  project: Project | null;
   onSave: (data: Omit<TimeLog, 'id' | 'userId'>) => void;
   onCancel: () => void;
 }
 
-export const TimesheetForm = ({ onSave, onCancel }: TimesheetFormProps) => {
+export const TimesheetForm = ({ project, onSave, onCancel }: TimesheetFormProps) => {
+  const { user } = useAuth();
+  
+  const assignedActivities = useMemo(() => {
+    return project?.activities.filter(a => a.assignedUserId === user?.id) || [];
+  }, [project, user]);
+
   const form = useForm<TimeLogFormValues>({
     resolver: zodResolver(timeLogSchema),
     defaultValues: {
@@ -43,6 +55,17 @@ export const TimesheetForm = ({ onSave, onCancel }: TimesheetFormProps) => {
       description: '',
     },
   });
+  
+  const selectedActivityId = form.watch('activityId');
+  const selectedActivity = project?.activities.find(a => a.id === selectedActivityId);
+
+  const loggedHoursForActivity = useMemo(() => {
+    if (!project || !selectedActivityId) return 0;
+    return project.timeLogs
+      ?.filter(log => log.activityId === selectedActivityId)
+      .reduce((sum, log) => sum + log.hours, 0) || 0;
+  }, [project, selectedActivityId]);
+
 
   const onSubmit = (data: TimeLogFormValues) => {
     onSave(data);
@@ -51,6 +74,35 @@ export const TimesheetForm = ({ onSave, onCancel }: TimesheetFormProps) => {
   return (
     <Form {...form}>
       <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-4">
+        <FormField
+          control={form.control}
+          name="activityId"
+          render={({ field }) => (
+            <FormItem>
+              <FormLabel>Activity</FormLabel>
+              <Select onValueChange={field.onChange} defaultValue={field.value}>
+                <FormControl>
+                  <SelectTrigger>
+                    <SelectValue placeholder="Select an activity you worked on..." />
+                  </SelectTrigger>
+                </FormControl>
+                <SelectContent>
+                  {assignedActivities.map(activity => (
+                    <SelectItem key={activity.id} value={activity.id}>
+                      {activity.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+              {selectedActivity && selectedActivity.allottedHours && (
+                <p className="text-sm text-muted-foreground mt-1">
+                  Budget: {selectedActivity.allottedHours} hrs / Logged: {loggedHoursForActivity.toFixed(1)} hrs
+                </p>
+              )}
+              <FormMessage />
+            </FormItem>
+          )}
+        />
         <FormField
           control={form.control}
           name="date"

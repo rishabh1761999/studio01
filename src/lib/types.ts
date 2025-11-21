@@ -9,19 +9,29 @@ export type ActivityStatus = z.infer<typeof ActivityStatusSchema>;
 
 const toDate = (timestamp: any): Date | undefined => {
     if (!timestamp) return undefined;
-    if (timestamp instanceof Date) return timestamp;
+    if (timestamp instanceof Date) return val;
+    if (typeof val === 'string' || typeof val === 'number') {
+        const date = new Date(val);
+        if (!isNaN(date.getTime())) {
+            return date;
+        }
+    }
     if (timestamp.toDate) return timestamp.toDate();
     if (timestamp.seconds) return new Date(timestamp.seconds * 1000);
-    return new Date(timestamp);
-}
+    return undefined;
+};
 
 const dateSchema = z.any().transform((val) => {
-    if (!val) return undefined;
     if (val instanceof Date) return val;
-    if (val.toDate) return val.toDate(); // Firestore Timestamp
-    if (val.seconds) return new Date(val.seconds * 1000); // Firestore Timestamp (from JSON)
-    return new Date(val); // ISO string or other date string
+    if (typeof val === 'string' || typeof val === 'number') {
+      const date = new Date(val);
+      if (!isNaN(date.getTime())) return date;
+    }
+    if (val && val.toDate) return val.toDate(); // Firestore Timestamp
+    if (val && val.seconds) return new Date(val.seconds * 1000); // Firestore Timestamp from JSON
+    return new Date(); // Fallback
 });
+
 
 export const DateRevisionSchema = z.object({
   type: z.enum(['EXPECTED_DATE_CHANGE', 'DELAY_REASON']),
@@ -36,6 +46,8 @@ export const ActivitySchema = z.object({
     id: z.string(),
     name: z.string().min(1, "Activity name is required"),
     accountable: z.string().min(1, "Accountable person is required"),
+    assignedUserId: z.string().optional(),
+    allottedHours: z.coerce.number().optional(),
     currentDueDate: dateSchema,
     originalDueDate: dateSchema.optional(),
     actualDate: dateSchema.optional(),
@@ -60,9 +72,11 @@ export type Milestone = z.infer<typeof PaymentMilestoneSchema>;
 export const TimeLogSchema = z.object({
     id: z.string(),
     userId: z.string(),
+    activityId: z.string(),
     hours: z.number(),
     date: dateSchema,
     description: z.string(),
+    overBudgetReason: z.string().optional(),
 });
 export type TimeLog = z.infer<typeof TimeLogSchema>;
 
@@ -74,7 +88,7 @@ export const ProjectSchema = z.object({
   name: z.string(),
   description: z.string().min(1, "Description is required"),
   clientName: z.string().min(1, "Client Name is required"),
-  startDate: dateSchema,
+  startDate: dateSchema.optional(),
   poNumber: z.string().optional(),
   poAmount: z.coerce.number().optional(),
   projectedHours: z.coerce.number().optional(),

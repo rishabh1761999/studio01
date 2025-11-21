@@ -6,7 +6,7 @@ import React, { useState, useEffect, useCallback, useMemo } from 'react';
 import { useForm, FormProvider } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
-import { type Project, type Invoice, type Activity, type Milestone, type Payment, type DateRevision, type ActivityStatus } from '@/lib/types';
+import { type Project, type Invoice, type Activity, type Milestone, type Payment, type DateRevision, type ActivityStatus, User } from '@/lib/types';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 import { Input } from '@/components/ui/input';
@@ -65,6 +65,7 @@ import {
 import { Icons } from '@/components/icons';
 import { getFirestore, doc, getDoc, collection, getDocs, setDoc } from 'firebase/firestore';
 import { useAuth } from '@/components/auth/auth-provider';
+import { db } from '@/lib/db';
 
 
 const toDate = (timestamp: any): Date | undefined => {
@@ -76,7 +77,8 @@ const toDate = (timestamp: any): Date | undefined => {
 }
 
 
-const db = {
+const extendedDb = {
+    ...db,
     getProjectById: async (id: string): Promise<Project | null> => {
         const firestore = getFirestore();
         const projectDocRef = doc(firestore, 'projects', id);
@@ -123,20 +125,11 @@ const db = {
             };
         });
     },
-    saveProject: async (project: Project) => {
-        const firestore = getFirestore();
-        const projectRef = doc(firestore, 'projects', project.id);
-        
-        // Firestore does not support `undefined` values. We need to clean the object.
-        const cleanedProject = JSON.parse(JSON.stringify(project));
-        
-        await setDoc(projectRef, cleanedProject, { merge: true });
-        return project;
-    },
     saveInvoice: async (projectId: string, invoice: Invoice) => {
         const firestore = getFirestore();
         const invoiceRef = doc(firestore, 'projects', projectId, 'invoices', invoice.id);
-        await setDoc(invoiceRef, invoice, { merge: true });
+        const cleanInvoice = JSON.parse(JSON.stringify(invoice));
+        await setDoc(invoiceRef, cleanInvoice, { merge: true });
         return invoice;
     }
 }
@@ -409,6 +402,7 @@ export default function ProjectDetailsPage() {
   const router = useRouter();
   const id = params.id as string;
   const [project, setProject] = useState<Project | null>(null);
+  const [users, setUsers] = useState<User[]>([]);
   const [invoices, setInvoices] = useState<Invoice[]>([]);
   const [isLoading, setIsLoading] = useState(true);
   const { toast } = useToast();
@@ -426,16 +420,29 @@ export default function ProjectDetailsPage() {
   const [activityFilter, setActivityFilter] = useState('');
   const [activityView, setActivityView] = useState<'list' | 'board'>('list');
 
+  const userMap = useMemo(() => {
+    return users.reduce((acc, u) => {
+        acc[u.id] = u.username;
+        return acc;
+    }, {} as Record<string, string>);
+  }, [users]);
+
   const loadProjectData = useCallback(async () => {
     if (!id) return;
     setIsLoading(true);
     try {
-        const projectData = await db.getProjectById(id);
+        const [projectData, userData, invoiceData] = await Promise.all([
+            extendedDb.getProjectById(id),
+            db.getAllUsers(),
+            canViewFinancials ? extendedDb.getInvoicesForProject(id) : Promise.resolve([]),
+        ]);
+
         if (!projectData) {
             toast({ variant: 'destructive', title: 'Project not found' });
             router.push('/');
             return;
         }
+
         const sanitizedActivities = (projectData.activities || []).map(a => ({
             ...a,
             status: a.status || 'TODO',
@@ -443,11 +450,8 @@ export default function ProjectDetailsPage() {
         }));
         
         setProject({ ...projectData, activities: sanitizedActivities, milestones: projectData.milestones || [] });
-
-        if (canViewFinancials) {
-          const invoiceData = await db.getInvoicesForProject(id);
-          setInvoices(invoiceData);
-        }
+        setUsers(userData);
+        setInvoices(invoiceData);
         
     } catch (error) {
       console.error("Failed to load project details", error);
@@ -466,7 +470,6 @@ export default function ProjectDetailsPage() {
     const activity = project.activities.find(a => a.id === activityId);
     if (!activity || !activity.currentDueDate) return;
   
-    // Use isSameDay for reliable date comparison
     if (isSameDay(newDate, new Date(activity.currentDueDate))) return;
   
     setEditingActivity({
@@ -665,7 +668,7 @@ export default function ProjectDetailsPage() {
           updatedInvoice.issueDate = new Date();
       }
 
-      await db.saveInvoice(project.id, updatedInvoice);
+      await extendedDb.saveInvoice(project.id, updatedInvoice);
       setInvoices(invoices.map(inv => inv.id === invoiceId ? updatedInvoice : inv));
       toast({ title: `Invoice marked as ${status}`});
   };
@@ -693,7 +696,7 @@ export default function ProjectDetailsPage() {
 
       const updatedProject = {...project, milestones: updatedMilestones };
       await db.saveProject(updatedProject);
-      await db.saveInvoice(project.id, updatedInvoice);
+      await extendedDb.saveInvoice(project.id, updatedInvoice);
 
       setProject(updatedProject);
       setInvoices(invoices.map(inv => inv.id === invoiceId ? updatedInvoice : inv));
@@ -716,7 +719,7 @@ export default function ProjectDetailsPage() {
     }
     
     const updatedInvoice = { ...invoice, payments: updatedPayments, status: newStatus };
-    await db.saveInvoice(project.id, updatedInvoice);
+    await extendedDb.saveInvoice(project.id, updatedInvoice);
     setInvoices(invoices.map(inv => (inv.id === invoice.id ? updatedInvoice : inv)));
     toast({ title: 'Payment recorded successfully' });
     
@@ -994,6 +997,7 @@ export default function ProjectDetailsPage() {
                                       <TableRow>
                                         <TableHead>Activity Name</TableHead>
                                         <TableHead>Accountable</TableHead>
+                                        <TableHead>Allotted (hrs)</TableHead>
                                         <TableHead>Expected Date</TableHead>
                                         <TableHead>Actual Date</TableHead>
                                         <TableHead>Delay / History</TableHead>
@@ -1024,7 +1028,8 @@ export default function ProjectDetailsPage() {
                                                         {a.name}
                                                     </div>
                                                 </TableCell>
-                                                <TableCell>{a.accountable}</TableCell>
+                                                <TableCell>{a.assignedUserId ? userMap[a.assignedUserId] : a.accountable}</TableCell>
+                                                <TableCell>{a.allottedHours || '-'}</TableCell>
                                                 <TableCell className="w-48">
                                                     <DateField 
                                                         value={a.currentDueDate ? new Date(a.currentDueDate): undefined} 
@@ -1291,5 +1296,3 @@ export default function ProjectDetailsPage() {
     </SidebarProvider>
   );
 }
-
-    

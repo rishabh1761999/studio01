@@ -4,7 +4,7 @@
 import React, { useState, useEffect } from 'react';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ProjectSchema, type Project, type Vendor, ActivitySchema } from '@/lib/types';
+import { ProjectSchema, type Project, type Vendor, type User } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import {
   Form,
@@ -24,19 +24,18 @@ import { DateField } from '../shared/date-field';
 import { getFirestore, setDoc, doc, collection, getDocs } from 'firebase/firestore';
 import { v4 as uuidv4 } from 'uuid';
 import { useAuth } from '../auth/auth-provider';
+import { db } from '@/lib/db';
 
-const db = {
-    saveProject: async (project: Project) => {
-        const firestore = getFirestore();
-        await setDoc(doc(firestore, 'projects', project.id), project, { merge: true });
-    },
-    getVendors: async (): Promise<Vendor[]> => {
-        const firestore = getFirestore();
-        const vendorsCol = collection(firestore, 'vendors');
-        const vendorSnapshot = await getDocs(vendorsCol);
-        return vendorSnapshot.docs.map(doc => doc.data() as Vendor);
-    }
-}
+const defaultActivity = { 
+  id: '', 
+  name: '', 
+  accountable: '',
+  assignedUserId: '',
+  allottedHours: 0,
+  currentDueDate: new Date(), 
+  status: 'TODO' as const, 
+  isCritical: false 
+};
 
 const defaultNewProject: Project = {
   id: '',
@@ -65,6 +64,7 @@ interface ProjectFormProps {
 
 export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => {
   const [vendors, setVendors] = useState<Vendor[]>([]);
+  const [users, setUsers] = useState<User[]>([]);
   const { toast } = useToast();
   const { user } = useAuth();
   
@@ -73,28 +73,24 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
   const canManageActivities = user?.permissions.canManageActivities;
 
   useEffect(() => {
-    const fetchVendors = async () => {
-        const vendorList = await db.getVendors();
-        setVendors(vendorList);
+    const fetchData = async () => {
+        if (canManageProjectCore) {
+            const vendorList = await db.getVendors();
+            setVendors(vendorList);
+        }
+        if (canManageActivities) {
+            const userList = await db.getAllUsers();
+            setUsers(userList);
+        }
     };
-    if (canManageProjectCore) {
-      fetchVendors();
-    }
-  }, [canManageProjectCore]);
+    fetchData();
+  }, [canManageProjectCore, canManageActivities]);
 
   const form = useForm<Project>({
     resolver: zodResolver(ProjectSchema),
-    defaultValues: project?.id ? {
-      ...defaultNewProject,
-      ...project,
-      startDate: project.startDate ? new Date(project.startDate) : new Date(),
-      activities: (project.activities || []).map(a => ({...a, currentDueDate: new Date(a.currentDueDate)})),
-      milestones: (project.milestones || []),
-      timeLogs: (project.timeLogs || []),
-    } : {
-      ...defaultNewProject,
-      id: uuidv4(),
-    },
+    defaultValues: project?.id 
+      ? { ...defaultNewProject, ...project, startDate: project.startDate ? new Date(project.startDate) : new Date() }
+      : { ...defaultNewProject, id: uuidv4() },
   });
 
   const { fields: activityFields, append: appendActivity, remove: removeActivity } = useFieldArray({
@@ -113,6 +109,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
     try {
         data.name = data.description.substring(0, 20) + '...';
         
+        // This creates a clean object for Firestore, converting dates to ISO strings
         const dataToSave = JSON.parse(JSON.stringify(data));
         
         await db.saveProject(dataToSave);
@@ -189,7 +186,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                       render={({ field }) => (
                           <FormItem className="flex flex-col">
                               <FormLabel>Start Date</FormLabel>
-                              <DateField value={new Date(field.value)} onChange={field.onChange} />
+                              <DateField value={field.value} onChange={field.onChange} />
                               <FormMessage />
                           </FormItem>
                       )}
@@ -295,12 +292,12 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                       <h2 className="text-xl font-semibold">Activities</h2>
                       <p className="text-sm text-muted-foreground">Define project tasks. Max 80 activities.</p>
                   </div>
-                  <Button type="button" variant="outline" onClick={() => appendActivity({ id: uuidv4(), name: '', accountable: '', currentDueDate: new Date(), status: 'TODO', isCritical: false })}>
+                  <Button type="button" variant="outline" onClick={() => appendActivity({ ...defaultActivity, id: uuidv4() })}>
                       <PlusCircle className="mr-2 h-4 w-4" /> Add Activity
                   </Button>
               </div>
               {activityFields.map((field, index) => (
-                  <div key={field.id} className="grid grid-cols-1 md:grid-cols-4 items-start gap-4 p-4 border rounded-md mb-2 relative">
+                  <div key={field.id} className="grid grid-cols-1 md:grid-cols-[2fr,1fr,1fr,1fr,auto] items-start gap-4 p-4 border rounded-md mb-2 relative">
                       <FormField
                           control={form.control}
                           name={`activities.${index}.name`}
@@ -312,13 +309,35 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                               </FormItem>
                           )}
                       />
-                      <FormField
+                       <FormField
                           control={form.control}
-                          name={`activities.${index}.accountable`}
+                          name={`activities.${index}.assignedUserId`}
                           render={({ field }) => (
                               <FormItem>
                               <FormLabel>Accountable</FormLabel>
-                              <FormControl><Input {...field} /></FormControl>
+                              <Select onValueChange={field.onChange} defaultValue={field.value}>
+                                <FormControl>
+                                  <SelectTrigger>
+                                    <SelectValue placeholder="Select user..." />
+                                  </SelectTrigger>
+                                </FormControl>
+                                <SelectContent>
+                                  {users.map(user => (
+                                    <SelectItem key={user.id} value={user.id}>{user.username}</SelectItem>
+                                  ))}
+                                </SelectContent>
+                              </Select>
+                              <FormMessage />
+                              </FormItem>
+                          )}
+                      />
+                      <FormField
+                          control={form.control}
+                          name={`activities.${index}.allottedHours`}
+                          render={({ field }) => (
+                              <FormItem>
+                              <FormLabel>Allotted (hrs)</FormLabel>
+                              <FormControl><Input type="number" {...field} /></FormControl>
                               <FormMessage />
                               </FormItem>
                           )}
@@ -329,7 +348,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                           render={({ field }) => (
                                <FormItem className="flex flex-col">
                                   <FormLabel>Expected Date</FormLabel>
-                                  <DateField value={new Date(field.value)} onChange={field.onChange} />
+                                  <DateField value={field.value} onChange={field.onChange} />
                                   <FormMessage />
                               </FormItem>
                           )}

@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useMemo, useState } from 'react';
@@ -19,7 +20,7 @@ import { Button } from '@/components/ui/button';
 import { AlertCircle, MoreVertical, Clock, PieChart } from 'lucide-react';
 import { Progress } from '@/components/ui/progress';
 import { isAfter, isBefore, isEqual } from 'date-fns';
-import { type Project, type Priority, type TimeLog } from '@/lib/types';
+import { type Project, type Priority, type TimeLog, type Activity } from '@/lib/types';
 import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { differenceInDays } from 'date-fns';
@@ -31,6 +32,8 @@ import { useToast } from '@/hooks/use-toast';
 import { cn } from '@/lib/utils';
 import { getFirestore, setDoc, doc } from 'firebase/firestore';
 import { useAuth } from '@/components/auth/auth-provider';
+import { Label } from '../ui/label';
+import { Textarea } from '../ui/textarea';
 
 // This is a mock DB call
 const db = {
@@ -62,6 +65,11 @@ export const DashboardContent = ({ projects, onProjectClick, onSortChange, sortB
     const [timesheetProject, setTimesheetProject] = useState<Project | null>(null);
     const [summaryProject, setSummaryProject] = useState<Project | null>(null);
     const { user } = useAuth();
+    
+    const [overBudgetLog, setOverBudgetLog] = useState<{
+        projectId: string;
+        log: Omit<TimeLog, 'id' | 'userId'>;
+    } | null>(null);
 
 
     const sortedProjects = useMemo(() => {
@@ -86,16 +94,17 @@ export const DashboardContent = ({ projects, onProjectClick, onSortChange, sortB
         });
     }, [projects, sortBy, sortDirection]);
 
-    const handleSaveTimeLog = async (projectId: string, timeLog: Omit<TimeLog, 'id' | 'userId'>) => {
+    const saveTimeLog = async (projectId: string, log: Omit<TimeLog, 'id' | 'userId'>, reason?: string) => {
         if (!user) return;
         
         const project = projects.find(p => p.id === projectId);
         if (!project) return;
         
         const newTimeLog: TimeLog = {
-            ...timeLog,
+            ...log,
             id: crypto.randomUUID(),
             userId: user.id,
+            overBudgetReason: reason,
         };
 
         const updatedTimeLogs = [...(project.timeLogs || []), newTimeLog];
@@ -104,13 +113,40 @@ export const DashboardContent = ({ projects, onProjectClick, onSortChange, sortB
         try {
             await db.saveProject(updatedProject);
             toast({ title: "Timesheet updated!" });
-            setTimesheetProject(null);
             onProjectUpdate();
         } catch (error) {
             console.error("Failed to save time log:", error);
             toast({ variant: 'destructive', title: "Error saving timesheet" });
         }
     };
+
+
+    const handleSaveTimeLog = async (projectId: string, timeLog: Omit<TimeLog, 'id' | 'userId'>) => {
+        const project = projects.find(p => p.id === projectId);
+        const activity = project?.activities.find(a => a.id === timeLog.activityId);
+
+        if (project && activity && activity.allottedHours) {
+            const loggedHoursForActivity = project.timeLogs
+                ?.filter(log => log.activityId === timeLog.activityId)
+                .reduce((sum, log) => sum + log.hours, 0) || 0;
+            
+            if (loggedHoursForActivity + timeLog.hours > activity.allottedHours) {
+                setOverBudgetLog({ projectId, log: timeLog });
+                return;
+            }
+        }
+        
+        await saveTimeLog(projectId, timeLog);
+        setTimesheetProject(null);
+    };
+
+    const handleSaveOverBudgetReason = async (reason: string) => {
+        if (!overBudgetLog) return;
+        await saveTimeLog(overBudgetLog.projectId, overBudgetLog.log, reason);
+        setOverBudgetLog(null);
+        setTimesheetProject(null);
+    };
+
 
     if (projects.length === 0) {
         return (
@@ -164,12 +200,30 @@ export const DashboardContent = ({ projects, onProjectClick, onSortChange, sortB
                     <DialogDescription>Log the hours you've worked on this project.</DialogDescription>
                 </DialogHeader>
                 <TimesheetForm 
+                    project={timesheetProject}
                     onSave={(log) => handleSaveTimeLog(timesheetProject!.id, log)}
                     onCancel={() => setTimesheetProject(null)}
                 />
             </DialogContent>
         </Dialog>
         
+        <Dialog open={!!overBudgetLog} onOpenChange={(isOpen) => !isOpen && setOverBudgetLog(null)}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Reason for Exceeding Time Budget</DialogTitle>
+                    <DialogDescription>You are logging more hours than allotted. Please provide a reason.</DialogDescription>
+                </DialogHeader>
+                <div className="space-y-4">
+                    <Label htmlFor="over-budget-reason">Reason</Label>
+                    <Textarea 
+                        id="over-budget-reason" 
+                        onBlur={(e) => handleSaveOverBudgetReason(e.target.value)}
+                    />
+                </div>
+                 <Button onClick={() => handleSaveOverBudgetReason((document.getElementById('over-budget-reason') as HTMLTextAreaElement).value)}>Save Reason</Button>
+            </DialogContent>
+        </Dialog>
+
         <Dialog open={!!summaryProject} onOpenChange={(isOpen) => !isOpen && setSummaryProject(null)}>
             <DialogContent>
                 <DialogHeader>

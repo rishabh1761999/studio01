@@ -1,3 +1,4 @@
+
 'use client';
 
 import React, { useState, useEffect, useMemo } from 'react';
@@ -5,6 +6,7 @@ import { Project, TimeLog, User } from "@/lib/types";
 import { getFirestore, collection, getDocs } from 'firebase/firestore';
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
 import { format } from 'date-fns';
+import { db } from '@/lib/db';
 
 const toDate = (timestamp: any): Date | undefined => {
     if (!timestamp) return undefined;
@@ -13,15 +15,6 @@ const toDate = (timestamp: any): Date | undefined => {
     if (timestamp.seconds) return new Date(timestamp.seconds * 1000);
     return new Date(timestamp);
 }
-
-const db = {
-    getAllUsers: async (): Promise<User[]> => {
-        const firestore = getFirestore();
-        const usersCol = collection(firestore, 'users');
-        const userSnapshot = await getDocs(usersCol);
-        return userSnapshot.docs.map(doc => doc.data() as User);
-    },
-};
 
 export const HoursSummary = ({ project }: { project: Project }) => {
     const [users, setUsers] = useState<User[]>([]);
@@ -40,6 +33,13 @@ export const HoursSummary = ({ project }: { project: Project }) => {
             return acc;
         }, {} as Record<string, string>);
     }, [users]);
+
+    const activityMap = useMemo(() => {
+        return project.activities.reduce((acc, activity) => {
+            acc[activity.id] = activity.name;
+            return acc;
+        }, {} as Record<string, string>);
+    }, [project.activities]);
 
     const totalActualHours = project.timeLogs?.reduce((sum, log) => sum + log.hours, 0) || 0;
     
@@ -80,6 +80,7 @@ export const HoursSummary = ({ project }: { project: Project }) => {
                     <TableHeader className="sticky top-0 bg-background">
                         <TableRow>
                             <TableHead>User</TableHead>
+                            <TableHead>Activity</TableHead>
                             <TableHead>Date</TableHead>
                             <TableHead className="text-right">Hours</TableHead>
                             <TableHead>Description</TableHead>
@@ -89,13 +90,14 @@ export const HoursSummary = ({ project }: { project: Project }) => {
                         {sortedTimeLogs.length > 0 ? sortedTimeLogs.map(log => (
                             <TableRow key={log.id}>
                                 <TableCell className="font-medium">{userMap[log.userId] || 'Unknown User'}</TableCell>
+                                <TableCell>{activityMap[log.activityId] || 'General'}</TableCell>
                                 <TableCell>{format(toDate(log.date)!, 'dd MMM yyyy')}</TableCell>
                                 <TableCell className="text-right">{log.hours.toFixed(1)}</TableCell>
                                 <TableCell>{log.description}</TableCell>
                             </TableRow>
                         )) : (
                             <TableRow>
-                                <TableCell colSpan={4} className="text-center text-muted-foreground">
+                                <TableCell colSpan={5} className="text-center text-muted-foreground">
                                     No time has been logged for this project yet.
                                 </TableCell>
                             </TableRow>
