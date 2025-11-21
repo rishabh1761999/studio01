@@ -108,14 +108,22 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
     try {
         data.name = data.description.substring(0, 20) + '...';
         
+        // This is the robust serialization step, similar to what Zoho would do.
+        // It creates a clean data object and ensures all dates are in the correct string format for Firestore.
         const dataToSave = {
           ...data,
-          startDate: data.startDate ? (data.startDate as Date).toISOString() : new Date().toISOString(),
+          startDate: data.startDate instanceof Date ? data.startDate.toISOString() : new Date().toISOString(),
           activities: (data.activities || []).map(activity => ({
             ...activity,
-            currentDueDate: (activity.currentDueDate as Date).toISOString(),
-            originalDueDate: activity.originalDueDate ? (activity.originalDueDate as Date).toISOString() : undefined,
-            actualDate: activity.actualDate ? (activity.actualDate as Date).toISOString() : undefined,
+            currentDueDate: activity.currentDueDate instanceof Date ? activity.currentDueDate.toISOString() : new Date().toISOString(),
+            originalDueDate: activity.originalDueDate instanceof Date ? activity.originalDueDate.toISOString() : undefined,
+            actualDate: activity.actualDate instanceof Date ? activity.actualDate.toISOString() : undefined,
+            dateRevisionHistory: (activity.dateRevisionHistory || []).map(revision => ({
+                ...revision,
+                previousDate: revision.previousDate instanceof Date ? revision.previousDate.toISOString() : new Date().toISOString(),
+                newDate: revision.newDate instanceof Date ? revision.newDate.toISOString() : new Date().toISOString(),
+                changedOn: revision.changedOn instanceof Date ? revision.changedOn.toISOString() : new Date().toISOString(),
+            }))
           }))
         };
         
