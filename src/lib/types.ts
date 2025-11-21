@@ -22,9 +22,9 @@ const dateSchema = z.any().transform((val) => {
 
 export const DateRevisionSchema = z.object({
   type: z.enum(['EXPECTED_DATE_CHANGE', 'DELAY_REASON']),
-  previousDate: dateSchema,
-  newDate: dateSchema,
-  changedOn: dateSchema,
+  previousDate: dateSchema.optional(),
+  newDate: dateSchema.optional(),
+  changedOn: dateSchema.optional(),
   reason: z.string(),
 });
 export type DateRevision = z.infer<typeof DateRevisionSchema>;
@@ -82,7 +82,7 @@ export const ProjectSchema = z.object({
   currency: z.enum(['INR', 'USD']).optional(),
   priority: PrioritySchema.default('Medium'),
   status: ProjectStatusSchema.default('ACTIVE'),
-  activities: z.array(ActivitySchema).max(80, "You can add a maximum of 80 activities"),
+  activities: z.array(ActivitySchema).max(80, "You can add a maximum of 80 activities").optional().default([]),
   milestones: z.array(PaymentMilestoneSchema).optional().default([]),
   timeLogs: z.array(TimeLogSchema).optional().default([]),
 });
@@ -164,8 +164,8 @@ export const invoiceSchema = z.object({
   projectId: z.string(),
   invoiceNumber: z.string(),
   type: z.enum(['PROFORMA', 'TAX']),
-  issueDate: dateSchema,
-  dueDate: dateSchema,
+  issueDate: dateSchema.optional(),
+  dueDate: dateSchema.optional(),
   lines: z.array(invoiceLineSchema),
   status: z.enum(['DRAFT', 'SENT', 'PAID', 'PARTIALLY_PAID', 'CANCELLED']),
   payments: z.array(paymentSchema).optional().default([]),

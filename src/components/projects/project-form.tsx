@@ -51,31 +51,6 @@ const defaultNewProject: Omit<Project, 'id'> = {
   timeLogs: [],
 };
 
-function sanitizeDataForFirestore(data: any): any {
-  if (data === undefined) {
-    return null;
-  }
-  if (Array.isArray(data)) {
-    return data.map(item => sanitizeDataForFirestore(item));
-  }
-  if (data !== null && typeof data === 'object' && !(data instanceof Date) && typeof data.toDate !== 'function') {
-    const newData: { [key: string]: any } = {};
-    for (const key in data) {
-      if (Object.prototype.hasOwnProperty.call(data, key)) {
-        const value = data[key];
-        // Keep the value if it's not undefined, otherwise convert to null
-        if (value !== undefined) {
-          newData[key] = sanitizeDataForFirestore(value);
-        } else {
-          newData[key] = null;
-        }
-      }
-    }
-    return newData;
-  }
-  return data;
-}
-
 
 interface ProjectFormProps {
   project: Partial<Project> | null;
@@ -110,19 +85,20 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
   const form = useForm<Project>({
     resolver: zodResolver(ProjectSchema),
     defaultValues: project?.id 
-      ? {
-        ...(project as Project),
-        startDate: project.startDate ? new Date(project.startDate) : new Date(),
-        activities: project.activities?.map(a => ({
-          ...a,
-          currentDueDate: a.currentDueDate ? new Date(a.currentDueDate) : new Date(),
-          originalDueDate: a.originalDueDate ? new Date(a.originalDueDate) : undefined,
-          actualDate: a.actualDate ? new Date(a.actualDate) : undefined,
-        })) || [],
-        milestones: project.milestones?.map(m => ({
-            ...m
-        })) || []
-      }
+      ? { 
+          ...defaultNewProject, 
+          ...(project as Project),
+          startDate: project.startDate ? new Date(project.startDate) : new Date(),
+          activities: project.activities?.map(a => ({
+            ...a,
+            currentDueDate: a.currentDueDate ? new Date(a.currentDueDate) : new Date(),
+            originalDueDate: a.originalDueDate ? new Date(a.originalDueDate) : undefined,
+            actualDate: a.actualDate ? new Date(a.actualDate) : undefined,
+          })) || [],
+          milestones: project.milestones?.map(m => ({
+              ...m
+          })) || []
+        }
       : { ...defaultNewProject, id: uuidv4() },
   });
 
@@ -140,8 +116,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
 
   const onSubmit = async (data: Project) => {
     try {
-        const cleanedData = sanitizeDataForFirestore(data);
-        await db.saveProject(cleanedData);
+        await db.saveProject(data);
         toast({ title: `Project ${project?.id ? 'updated' : 'created'}.`});
         onSave();
     } catch(error) {
@@ -463,7 +438,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
           <Button type="button" variant="ghost" onClick={onCancel}>
             Cancel
           </Button>
-          <Button type="submit">Save Project</Button>
+          <Button type="submit" disabled={form.formState.isSubmitting}>Save Project</Button>
         </div>
       </form>
     </Form>
