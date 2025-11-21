@@ -1,129 +1,130 @@
 'use client';
 
-import { ProjectCard } from "@/components/dashboard/project-card";
-import { Button } from "@/components/ui/button";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { PlusCircle } from "lucide-react";
-import { useEffect, useState } from "react";
+import { AppSidebar } from '@/components/layout/app-sidebar';
+import { Header } from '@/components/layout/header';
+import { SidebarProvider } from '@/components/ui/sidebar';
+import React, { useState } from 'react';
+import {
+  LayoutDashboard,
+  Users,
+  Briefcase,
+  Settings,
+} from 'lucide-react';
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuItem,
+  SidebarMenuButton,
+} from '@/components/ui/sidebar';
+import Link from 'next/link';
+import { Icons } from '@/components/icons';
+import { DashboardContent } from '@/components/dashboard/dashboard-content';
+import { ProjectsTabContent } from '@/components/projects/projects-tab-content';
+import { CustomerTabContent } from '@/components/customers/customer-tab-content';
+import { SettingsContent } from '@/components/settings/settings-content';
 
-// Dummy data for now. In a real app, this would come from a database.
-const initialProjects = [
-  {
-    id: '1',
-    project_number: "PROJ-001",
-    name: "Redesign 'Cosmo' App",
-    priority: "High" as const,
-    completedActivities: 7,
-    totalActivities: 10,
-    clientHappiness: 95,
-  },
-  {
-    id: '2',
-    project_number: "PROJ-002",
-    name: "E-commerce Platform Migration",
-    priority: "High" as const,
-    completedActivities: 25,
-    totalActivities: 30,
-    clientHappiness: 88,
-  },
-  {
-    id: '3',
-    project_number: "PROJ-003",
-    name: "Internal HR Portal",
-    priority: "Medium" as const,
-    completedActivities: 12,
-    totalActivities: 15,
-    clientHappiness: 92,
-  },
-  {
-    id: '4',
-    project_number: "PROJ-004",
-    name: "Q3 Marketing Campaign",
-    priority: "Low" as const,
-    completedActivities: 5,
-    totalActivities: 20,
-    clientHappiness: 75,
-  },
-];
+// Placeholder for auth context
+const useAuth = () => ({
+  user: {
+    permissions: {
+      canManageCustomers: true,
+      canManageUsers: true,
+    }
+  }
+});
 
-type Project = (typeof initialProjects)[0];
 
 export default function DashboardPage() {
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
+  const [activeSection, setActiveSection] = useState('dashboard');
+  const { user } = useAuth();
 
-  useEffect(() => {
-    try {
-      const storedProjects = localStorage.getItem("projects");
-      if (storedProjects) {
-        setProjects(JSON.parse(storedProjects));
-      } else {
-        localStorage.setItem("projects", JSON.stringify(initialProjects));
-        setProjects(initialProjects);
-      }
-    } catch (error) {
-      console.error("Failed to access local storage or parse projects:", error);
-      // Fallback to initial data if local storage fails
-      setProjects(initialProjects);
-    } finally {
-      setIsLoading(false);
+  const renderContent = () => {
+    switch (activeSection) {
+      case 'dashboard':
+        return <DashboardContent />;
+      case 'projects':
+        return <ProjectsTabContent />;
+      case 'customers':
+        return <CustomerTabContent />;
+      case 'settings':
+        return <SettingsContent />;
+      default:
+        return <DashboardContent />;
     }
-  }, []);
-
-  if (isLoading) {
-    return (
-      <div className="space-y-6">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
-            <p className="text-muted-foreground">
-              An overview of your active projects.
-            </p>
-          </div>
-          <Button>
-            <PlusCircle className="mr-2" />
-            New Project
-          </Button>
-        </div>
-        <p>Loading projects...</p>
-      </div>
-    );
-  }
-
+  };
+  
   return (
-    <div className="space-y-6">
-      <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-        <div>
-          <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
-          <p className="text-muted-foreground">
-            An overview of your active projects.
-          </p>
+    <SidebarProvider>
+        <div className="flex min-h-screen">
+          <Sidebar className='border-r'>
+            <SidebarHeader className="p-4">
+              <Link href="/" className="flex items-center gap-2">
+                <Icons.logo className="w-8 h-8 text-primary" />
+                <span className="font-semibold text-lg text-sidebar-foreground group-data-[state=collapsed]:hidden">ProMaestro</span>
+              </Link>
+            </SidebarHeader>
+            <SidebarContent className="p-2">
+              <SidebarMenu>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    onClick={() => setActiveSection('dashboard')}
+                    isActive={activeSection === 'dashboard'}
+                    tooltip={{children: 'Dashboard', side:'right'}}
+                    className="justify-start"
+                  >
+                    <LayoutDashboard />
+                    <span className='group-data-[state=collapsed]:hidden'>Dashboard</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+                <SidebarMenuItem>
+                  <SidebarMenuButton
+                    onClick={() => setActiveSection('projects')}
+                    isActive={activeSection === 'projects'}
+                    tooltip={{children: 'Projects', side:'right'}}
+                    className="justify-start"
+                  >
+                    <Briefcase />
+                    <span className='group-data-[state=collapsed]:hidden'>Projects</span>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+                {user.permissions.canManageCustomers && (
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      onClick={() => setActiveSection('customers')}
+                      isActive={activeSection === 'customers'}
+                      tooltip={{children: 'Customers', side:'right'}}
+                      className="justify-start"
+                    >
+                      <Users />
+                      <span className='group-data-[state=collapsed]:hidden'>Customers</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )}
+                {user.permissions.canManageUsers && (
+                  <SidebarMenuItem>
+                    <SidebarMenuButton
+                      onClick={() => setActiveSection('settings')}
+                      isActive={activeSection === 'settings'}
+                      tooltip={{children: 'Settings', side:'right'}}
+                      className="justify-start"
+                    >
+                      <Settings />
+                      <span className='group-data-[state=collapsed]:hidden'>Settings</span>
+                    </SidebarMenuButton>
+                  </SidebarMenuItem>
+                )}
+              </SidebarMenu>
+            </SidebarContent>
+          </Sidebar>
+            <div className="flex flex-1 flex-col">
+                <Header />
+                <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-auto">
+                    {renderContent()}
+                </main>
+            </div>
         </div>
-        <Button>
-          <PlusCircle className="mr-2" />
-          New Project
-        </Button>
-      </div>
-
-      <div className="flex items-center gap-4">
-        <span className="text-sm font-medium text-muted-foreground">Sort by:</span>
-        <Select defaultValue="priority">
-          <SelectTrigger className="w-[180px]">
-            <SelectValue placeholder="Sort projects" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="priority">Priority</SelectItem>
-            <SelectItem value="project-number">Project Number</SelectItem>
-            <SelectItem value="client-happiness">Client Happiness</SelectItem>
-          </SelectContent>
-        </Select>
-      </div>
-      
-      <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
-        {projects.map((project) => (
-          <ProjectCard key={project.id} project={project} />
-        ))}
-      </div>
-    </div>
+    </SidebarProvider>
   );
 }

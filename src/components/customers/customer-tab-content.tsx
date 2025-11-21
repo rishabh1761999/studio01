@@ -1,4 +1,6 @@
-export default function CustomersPage() {
+'use client';
+
+export function CustomerTabContent() {
   return (
     <div className="space-y-6">
       <div>

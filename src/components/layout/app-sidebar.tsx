@@ -6,28 +6,13 @@ import {
   SidebarContent,
   SidebarFooter,
   SidebarHeader,
-  SidebarMenu,
-  SidebarMenuItem,
-  SidebarMenuButton,
 } from '@/components/ui/sidebar';
-import {
-  LayoutDashboard,
-  Users,
-  Briefcase,
-  Settings,
-} from 'lucide-react';
 import { usePathname } from 'next/navigation';
 import { Icons } from '@/components/icons';
 import { cn } from '@/lib/utils';
 
-const menuItems = [
-  { href: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/projects', label: 'Projects', icon: Briefcase },
-  { href: '/customers', label: 'Customers', icon: Users },
-  { href: '/settings', label: 'Settings', icon: Settings },
-];
 
-export function AppSidebar() {
+export function AppSidebar({children}: {children: React.ReactNode}) {
   const pathname = usePathname();
 
   return (
@@ -39,23 +24,7 @@ export function AppSidebar() {
         </Link>
       </SidebarHeader>
       <SidebarContent className="p-2">
-        <SidebarMenu>
-          {menuItems.map((item) => (
-            <SidebarMenuItem key={item.href}>
-              <SidebarMenuButton
-                asChild
-                isActive={pathname === item.href || (item.href !== '/' && pathname.startsWith(item.href))}
-                tooltip={{children: item.label, side:'right'}}
-                className="justify-start"
-              >
-                <Link href={item.href}>
-                  <item.icon />
-                  <span className='group-data-[state=collapsed]:hidden'>{item.label}</span>
-                </Link>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
-          ))}
-        </SidebarMenu>
+        {children}
       </SidebarContent>
       <SidebarFooter className={cn("p-2", "group-data-[state=collapsed]:p-1")}>
         {/* UserNav removed */}

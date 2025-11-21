@@ -1,4 +1,6 @@
-export default function SettingsPage() {
+'use client';
+
+export function SettingsContent() {
   return (
     <div className="space-y-6">
       <div>

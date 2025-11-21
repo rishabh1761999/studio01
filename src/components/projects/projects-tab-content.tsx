@@ -1,4 +1,6 @@
-export default function ProjectsPage() {
+'use client';
+
+export function ProjectsTabContent() {
   return (
     <div className="space-y-6">
       <div>
