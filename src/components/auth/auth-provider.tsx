@@ -97,8 +97,6 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
         let description = "An unexpected error occurred. Please try again.";
         if (error.code === 'auth/invalid-credential' || error.code === 'auth/user-not-found' || error.code === 'auth/wrong-password') {
             description = "Invalid email or password. Please try again.";
-        } else {
-            description = error.message;
         }
         toast({
             variant: "destructive",
@@ -166,11 +164,14 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
       return true;
 
     } catch (error: any) {
-      console.error("Signup error:", error);
+      let description = "Could not create account.";
+       if (error.code === 'auth/email-already-in-use') {
+           description = "This email is already in use. Please use a different email or log in.";
+       }
       toast({
         variant: "destructive",
         title: "Signup Failed",
-        description: error.message || "Could not create account.",
+        description: description,
       });
       return false;
     }
