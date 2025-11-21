@@ -27,29 +27,7 @@ import { Edit, PlusCircle, Trash2 } from 'lucide-react';
 import { getFirestore, collection, getDocs, doc, setDoc, deleteDoc } from 'firebase/firestore';
 import { useFirebase } from '@/firebase';
 import { createUser } from '@/ai/flows/create-user-flow';
-
-const db = {
-    getAllUsers: async (): Promise<User[]> => {
-        const firestore = getFirestore();
-        const usersCol = collection(firestore, 'users');
-        const userSnapshot = await getDocs(usersCol);
-        return userSnapshot.docs.map(doc => doc.data() as User);
-    },
-    saveUser: async (user: User): Promise<void> => {
-        const firestore = getFirestore();
-        if (!user.id) throw new Error("User ID is required");
-        const userRef = doc(firestore, 'users', user.id);
-        await setDoc(userRef, user, { merge: true });
-    },
-    deleteUser: async (userId: string): Promise<void> => {
-        const firestore = getFirestore();
-        const userRef = doc(firestore, 'users', userId);
-        await deleteDoc(userRef);
-        // Note: This does not delete the user from Firebase Auth.
-        // A proper solution would use a backend function to delete the auth user as well.
-    }
-}
-
+import { db } from '@/lib/db';
 
 export const UsersTabContent = () => {
     const [users, setUsers] = useState<User[]>([]);
@@ -59,9 +37,14 @@ export const UsersTabContent = () => {
     const { auth } = useFirebase();
 
     const loadUsers = useCallback(async () => {
-        const userList = await db.getAllUsers();
-        setUsers(userList);
-    }, []);
+        try {
+            const userList = await db.getAllUsers();
+            setUsers(userList);
+        } catch (error) {
+            console.error("Failed to load users:", error);
+            toast({ variant: 'destructive', title: 'Error loading users.' });
+        }
+    }, [toast]);
 
     useEffect(() => {
         loadUsers();
@@ -81,8 +64,6 @@ export const UsersTabContent = () => {
         try {
             await db.deleteUser(userId);
             toast({ title: "User document deleted." });
-            // Note: This doesn't delete the Firebase Auth user, only the Firestore record.
-            // A proper implementation would also call a backend function to delete the auth user.
             loadUsers();
         } catch (error) {
             toast({ variant: 'destructive', title: "Error deleting user." });
@@ -111,14 +92,14 @@ export const UsersTabContent = () => {
                     return;
                 }
                 
-                // 1. Call the secure backend flow to create the auth user
+                // 1. Create the auth user via the secure backend flow
                 const newUserRecord = await createUser({
                     email: userData.email,
                     password: password,
                     displayName: userData.username,
                 });
 
-                // 2. Now save the user profile with permissions in Firestore
+                // 2. Save the user profile with permissions in Firestore
                 const finalUserData: User = {
                     id: newUserRecord.uid,
                     username: userData.username,
@@ -137,9 +118,12 @@ export const UsersTabContent = () => {
                 
                 toast({ title: "User created successfully." });
             }
+
+            // This now runs only after all awaited operations are successful
             setIsFormOpen(false);
             setSelectedUser(null);
             loadUsers();
+
         } catch(e: any) {
             console.error("Error saving user:", e);
             toast({ variant: "destructive", title: "Error saving user.", description: e.message });
