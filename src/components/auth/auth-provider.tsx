@@ -33,14 +33,41 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
     
     const unsubscribe = onAuthStateChanged(auth, async (firebaseUser: FirebaseUser | null) => {
       if (firebaseUser) {
-        const userData = await db.getUserById(firebaseUser.uid);
-        if (userData) {
-            setUser(userData);
-        } else {
-            // This can happen if the Firestore doc isn't created yet, or if it's a new signup.
-            // The signup function will create the doc.
-            setUser(null);
+        let userData = await db.getUserById(firebaseUser.uid);
+        // If the user document doesn't exist, this is their first login after signup.
+        // We create their profile now.
+        if (!userData) {
+            const allUsers = await db.getAllUsers();
+            const isFirstUser = allUsers.length === 0;
+            const newUser: User = {
+                id: firebaseUser.uid,
+                username: firebaseUser.displayName || 'New User',
+                email: firebaseUser.email!,
+                role: isFirstUser ? 'Admin' : 'Member',
+                permissions: isFirstUser 
+                    ? {
+                        canManageCustomers: true,
+                        canManageProjects: true,
+                        canManageUsers: true,
+                        canViewFinancials: true,
+                        canUpdateActivityProgress: true,
+                        canManageActivities: true,
+                        canManageProjectCore: true,
+                    }
+                    : {
+                        canManageCustomers: false,
+                        canManageProjects: true,
+                        canManageUsers: false,
+                        canViewFinancials: false,
+                        canUpdateActivityProgress: true,
+                        canManageActivities: true,
+                        canManageProjectCore: false,
+                    },
+            };
+            await db.saveUser(newUser);
+            userData = newUser;
         }
+        setUser(userData);
       } else {
         setUser(null);
       }
@@ -92,57 +119,16 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
   const signup = async (fullName: string, email: string, password: string): Promise<boolean> => {
     const auth = getAuth();
     try {
-        const allUsers = await db.getAllUsers();
-        const isFirstUser = allUsers.length === 0;
-
-        // Create the user in Firebase Authentication
+        // Step 1: Create the user in Firebase Authentication.
         const userCredential = await createUserWithEmailAndPassword(auth, email, password);
         const firebaseUser = userCredential.user;
         await updateProfile(firebaseUser, { displayName: fullName });
 
-        let newUser: User;
+        // Step 2: The onAuthStateChanged listener will now handle creating the Firestore document.
+        // We no longer save the user here to avoid race conditions.
         
-        if (isFirstUser) {
-            // This is the very first user signing up. They become an admin.
-            newUser = {
-                id: firebaseUser.uid,
-                username: fullName,
-                email: firebaseUser.email!,
-                role: 'Admin',
-                permissions: {
-                    canManageCustomers: true,
-                    canManageProjects: true,
-                    canManageUsers: true,
-                    canViewFinancials: true,
-                    canUpdateActivityProgress: true,
-                    canManageActivities: true,
-                    canManageProjectCore: true,
-                },
-            };
-            toast({ title: 'Admin Account Created!' });
-        } else {
-             // A regular user is signing up.
-             newUser = {
-                id: firebaseUser.uid,
-                username: fullName,
-                email: firebaseUser.email!,
-                role: 'Member', // Default role
-                permissions: { // Default limited permissions
-                    canManageCustomers: false,
-                    canManageProjects: true,
-                    canManageUsers: false,
-                    canViewFinancials: false,
-                    canUpdateActivityProgress: true,
-                    canManageActivities: true,
-                    canManageProjectCore: false,
-                },
-            };
-            toast({ title: 'Account Created!' });
-        }
-        
-        await db.saveUser(newUser);
-        setUser(newUser);
-
+        toast({ title: 'Account Created! Redirecting...' });
+        // The listener will pick up the new user and redirect to '/'
         return true;
 
     } catch (error: any) {
