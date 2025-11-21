@@ -1,13 +1,25 @@
+
 'use client';
 
 import React, { createContext, useState, useEffect, useContext, ReactNode } from 'react';
 import { useRouter, usePathname } from 'next/navigation';
 import { getAuth, onAuthStateChanged, User as FirebaseUser, signOut, createUserWithEmailAndPassword, signInWithEmailAndPassword, updateProfile } from 'firebase/auth';
-import { getFirestore, doc, getDoc, setDoc, getDocs, collection } from 'firebase/firestore';
+import { getFirestore, doc, getDoc, setDoc, getDocs, collection, writeBatch } from 'firebase/firestore';
 import { initializeFirebase } from '@/firebase';
 import { User, UserPermissions, UserRole } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
 import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
+
+interface AuthContextType {
+  user: User | null;
+  loading: boolean;
+  login: (email: string, password: string) => Promise<boolean>;
+  signup: (fullName: string, email: string, password: string) => Promise<boolean>;
+  logout: () => void;
+}
+
+const AuthContext = createContext<AuthContextType | undefined>(undefined);
+
 
 const db = {
     getUserById: async (userId: string) => {
@@ -26,6 +38,12 @@ const db = {
         const firestore = getFirestore();
         const userRef = doc(firestore, 'users', user.id);
         setDocumentNonBlocking(userRef, user, { merge: true });
+    },
+    grantAdminRole: async (userId: string) => {
+        const firestore = getFirestore();
+        const adminRoleRef = doc(firestore, 'roles_admin', userId);
+        // We can't use non-blocking here as we need to ensure it's done before proceeding.
+        await setDoc(adminRoleRef, { isAdmin: true });
     }
 }
 
@@ -123,7 +141,18 @@ export const AuthProvider = ({ children }: { children: ReactNode }) => {
             }
         };
 
-        db.saveUser(newUser);
+        const userDocRef = doc(firestore, "users", newUser.id);
+        const batch = writeBatch(firestore);
+        
+        batch.set(userDocRef, newUser);
+
+        if (isFirstUser) {
+            const adminRoleRef = doc(firestore, "roles_admin", newUser.id);
+            batch.set(adminRoleRef, { isAdmin: true });
+        }
+
+        await batch.commit();
+
         setUser(newUser);
         toast({ title: "Signup Successful" });
         return true;
