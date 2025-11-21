@@ -7,7 +7,17 @@ export type Priority = z.infer<typeof PrioritySchema>;
 export const ActivityStatusSchema = z.enum(['TODO', 'IN_PROGRESS', 'DONE']);
 export type ActivityStatus = z.infer<typeof ActivityStatusSchema>;
 
-const dateSchema = z.union([z.date(), z.string()]);
+const toDate = (timestamp: any): Date | undefined => {
+    if (!timestamp) return undefined;
+    if (timestamp instanceof Date) return timestamp;
+    if (timestamp.toDate) return timestamp.toDate();
+    if (timestamp.seconds) return new Date(timestamp.seconds * 1000);
+    return new Date(timestamp);
+}
+
+const dateSchema = z.any().transform((val) => {
+    return toDate(val);
+});
 
 export const DateRevisionSchema = z.object({
   type: z.enum(['EXPECTED_DATE_CHANGE', 'DELAY_REASON']),
