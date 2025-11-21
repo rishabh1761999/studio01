@@ -5,7 +5,7 @@ export const PrioritySchema = z.enum(['High', 'Medium', 'Low']);
 export type Priority = z.infer<typeof PrioritySchema>;
 
 export const ActivityStatusSchema = z.enum(['TODO', 'IN_PROGRESS', 'DONE']);
-export type ActivityStatus = z:infer<typeof ActivityStatusSchema>;
+export type ActivityStatus = z.infer<typeof ActivityStatusSchema>;
 
 const dateSchema = z.any().transform((val) => {
     if (!val) return undefined;
