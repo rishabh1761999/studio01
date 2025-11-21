@@ -1,54 +1,26 @@
 'use client';
 
 import { ProjectCard } from "@/components/dashboard/project-card";
-import { Button } from "@/components/ui/button";
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import { PlusCircle } from "lucide-react";
 import { useEffect, useState } from "react";
 
 // Dummy data for now. In a real app, this would come from a database.
 const initialProjects = [
   {
     id: '1',
-    project_number: "PROJ-001",
-    name: "Redesign 'Cosmo' App",
-    priority: "High" as const,
-    completedActivities: 7,
-    totalActivities: 10,
-    clientHappiness: 95,
-  },
-  {
-    id: '2',
-    project_number: "PROJ-002",
-    name: "E-commerce Platform Migration",
-    priority: "High" as const,
-    completedActivities: 25,
-    totalActivities: 30,
-    clientHappiness: 88,
-  },
-  {
-    id: '3',
-    project_number: "PROJ-003",
-    name: "Internal HR Portal",
+    project_number: "ED252631",
+    name: "3 Ta...",
     priority: "Medium" as const,
-    completedActivities: 12,
-    totalActivities: 15,
-    clientHappiness: 92,
-  },
-  {
-    id: '4',
-    project_number: "PROJ-004",
-    name: "Q3 Marketing Campaign",
-    priority: "Low" as const,
-    completedActivities: 5,
-    totalActivities: 20,
-    clientHappiness: 75,
+    completedActivities: 1,
+    totalActivities: 5,
+    overdueActivities: 4,
+    clientHappiness: 100,
   },
 ];
 
 type Project = (typeof initialProjects)[0];
 
-export function DashboardContent() {
+export function DashboardContent({ userEmail }: { userEmail: string }) {
   const [projects, setProjects] = useState<Project[]>([]);
   const [isLoading, setIsLoading] = useState(true);
 
@@ -73,18 +45,6 @@ export function DashboardContent() {
   if (isLoading) {
     return (
       <div className="space-y-6">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
-            <p className="text-muted-foreground">
-              An overview of your active projects.
-            </p>
-          </div>
-          <Button>
-            <PlusCircle className="mr-2" />
-            New Project
-          </Button>
-        </div>
         <p>Loading projects...</p>
       </div>
     );
@@ -94,32 +54,37 @@ export function DashboardContent() {
     <div className="space-y-6">
       <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
         <div>
-          <h1 className="text-3xl font-bold tracking-tight">Dashboard</h1>
-          <p className="text-muted-foreground">
-            An overview of your active projects.
+          <h1 className="text-3xl font-bold tracking-tight">Welcome Back,</h1>
+          <p className="text-2xl font-bold text-muted-foreground">{userEmail}!</p>
+          <p className="text-muted-foreground mt-2">
+            Here's a quick overview of your projects.
           </p>
         </div>
-        <Button>
-          <PlusCircle className="mr-2" />
-          New Project
-        </Button>
+        <div className="flex items-center gap-4">
+            <span className="text-sm font-medium text-muted-foreground">Sort by:</span>
+            <Select defaultValue="priority">
+            <SelectTrigger className="w-[140px]">
+                <SelectValue placeholder="Sort projects" />
+            </SelectTrigger>
+            <SelectContent>
+                <SelectItem value="priority">Priority</SelectItem>
+                <SelectItem value="project-number">Project Number</SelectItem>
+                <SelectItem value="client-happiness">Client Happiness</SelectItem>
+            </SelectContent>
+            </Select>
+            <Select defaultValue="ascending">
+            <SelectTrigger className="w-[140px]">
+                <SelectValue placeholder="Order" />
+            </SelectTrigger>
+            <SelectContent>
+                <SelectItem value="ascending">Ascending</SelectItem>
+                <SelectItem value="descending">Descending</SelectItem>
+            </SelectContent>
+            </Select>
       </div>
-
-      <div className="flex items-center gap-4">
-        <span className="text-sm font-medium text-muted-foreground">Sort by:</span>
-        <Select defaultValue="priority">
-          <SelectTrigger className="w-[180px]">
-            <SelectValue placeholder="Sort projects" />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="priority">Priority</SelectItem>
-            <SelectItem value="project-number">Project Number</SelectItem>
-            <SelectItem value="client-happiness">Client Happiness</SelectItem>
-          </SelectContent>
-        </Select>
       </div>
       
-      <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3">
+      <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
         {projects.map((project) => (
           <ProjectCard key={project.id} project={project} />
         ))}
