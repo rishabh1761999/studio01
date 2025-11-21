@@ -3,40 +3,9 @@
 import { AppSidebar } from '@/components/layout/app-sidebar';
 import { Header } from '@/components/layout/header';
 import { SidebarProvider } from '@/components/ui/sidebar';
-import { useUser } from '@/firebase';
-import { useRouter } from 'next/navigation';
-import React, { useEffect } from 'react';
-import { Skeleton } from '@/components/ui/skeleton';
-import { Icons } from '@/components/icons';
+import React from 'react';
 
 export default function AppLayout({ children }: { children: React.ReactNode }) {
-  const { data: user, isLoading } = useUser();
-  const router = useRouter();
-
-  useEffect(() => {
-    if (!isLoading && !user) {
-      router.push('/login');
-    }
-  }, [isLoading, user, router]);
-
-  if (isLoading) {
-    return (
-      <div className="flex h-screen w-full items-center justify-center bg-background">
-        <div className="flex flex-col items-center gap-4">
-          <Icons.logo className="w-12 h-12 text-primary animate-pulse" />
-          <div className="space-y-2 text-center">
-            <Skeleton className="h-4 w-[250px]" />
-            <Skeleton className="h-4 w-[200px]" />
-          </div>
-        </div>
-      </div>
-    );
-  }
-  
-  if (!user) {
-    return null; // or a redirect, but middleware and useEffect should handle this
-  }
-
   return (
     <SidebarProvider>
         <div className="flex min-h-screen">

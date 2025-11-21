@@ -17,7 +17,6 @@ import {
   Settings,
 } from 'lucide-react';
 import { usePathname } from 'next/navigation';
-import { UserNav } from './user-nav';
 import { Icons } from '@/components/icons';
 import { cn } from '@/lib/utils';
 
@@ -59,7 +58,7 @@ export function AppSidebar() {
         </SidebarMenu>
       </SidebarContent>
       <SidebarFooter className={cn("p-2", "group-data-[state=collapsed]:p-1")}>
-        <UserNav />
+        {/* UserNav removed */}
       </SidebarFooter>
     </Sidebar>
   );
