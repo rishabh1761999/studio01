@@ -34,13 +34,32 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { useAuth } from '@/components/auth/auth-provider';
 import { getFirestore, collection, getDocs } from 'firebase/firestore';
 
-const toDate = (timestamp: any): Date | undefined => {
-    if (!timestamp) return undefined;
-    if (timestamp instanceof Date) return timestamp;
-    if (timestamp.toDate) return timestamp.toDate();
-    if (timestamp.seconds) return new Date(timestamp.seconds * 1000);
-    return new Date(timestamp);
-}
+const isObject = (item: any): item is Record<string, any> => {
+  return (item && typeof item === 'object' && !Array.isArray(item));
+};
+
+const convertTimestampsToDates = (data: any): any => {
+    if (!data) return data;
+
+    if (Array.isArray(data)) {
+        return data.map(item => convertTimestampsToDates(item));
+    }
+
+    if (isObject(data)) {
+        if (data.seconds !== undefined && data.nanoseconds !== undefined && typeof data.toDate === 'function') {
+            return data.toDate();
+        }
+
+        const newData: Record<string, any> = {};
+        for (const key in data) {
+            newData[key] = convertTimestampsToDates(data[key]);
+        }
+        return newData;
+    }
+
+    return data;
+};
+
 
 export default function ProjectsPage() {
   const [activeSection, setActiveSection] = useState('dashboard');
@@ -60,23 +79,10 @@ export default function ProjectsPage() {
     const projectSnapshot = await getDocs(projectsCol);
     const projectList = projectSnapshot.docs.map(doc => {
       const data = doc.data();
+      const convertedData = convertTimestampsToDates(data);
       return {
-        ...data,
+        ...convertedData,
         id: doc.id,
-        startDate: toDate(data.startDate),
-        activities: (data.activities || []).map((a: any) => ({
-            ...a, 
-            currentDueDate: toDate(a.currentDueDate),
-            originalDueDate: toDate(a.originalDueDate),
-            actualDate: toDate(a.actualDate),
-        })),
-        milestones: (data.milestones || []).map((m: any) => ({
-          ...m,
-        })),
-        timeLogs: (data.timeLogs || []).map((t: any) => ({
-          ...t,
-          date: toDate(t.date),
-        })),
       } as Project;
     });
     setProjects(projectList);

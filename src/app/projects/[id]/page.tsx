@@ -67,14 +67,33 @@ import { getFirestore, doc, getDoc, collection, getDocs, setDoc } from 'firebase
 import { useAuth } from '@/components/auth/auth-provider';
 import { db } from '@/lib/db';
 
+const isObject = (item: any): item is Record<string, any> => {
+  return (item && typeof item === 'object' && !Array.isArray(item));
+};
 
-const toDate = (timestamp: any): Date | undefined => {
-    if (!timestamp) return undefined;
-    if (timestamp instanceof Date) return timestamp;
-    if (timestamp.toDate) return timestamp.toDate();
-    if (timestamp.seconds) return new Date(timestamp.seconds * 1000);
-    return new Date(timestamp);
-}
+const convertTimestampsToDates = (data: any): any => {
+    if (!data) return data;
+
+    if (Array.isArray(data)) {
+        return data.map(item => convertTimestampsToDates(item));
+    }
+
+    if (isObject(data)) {
+        // This is the check for a Firestore Timestamp
+        if (data.seconds !== undefined && data.nanoseconds !== undefined && typeof data.toDate === 'function') {
+            return data.toDate();
+        }
+
+        // Recursively process nested objects
+        const newData: Record<string, any> = {};
+        for (const key in data) {
+            newData[key] = convertTimestampsToDates(data[key]);
+        }
+        return newData;
+    }
+
+    return data;
+};
 
 
 const extendedDb = {
@@ -89,31 +108,11 @@ const extendedDb = {
         }
 
         const data = projectDoc.data();
+        const convertedData = convertTimestampsToDates(data);
         
-        // Convert Firestore Timestamps to Date objects deeply
         return {
-            ...data,
+            ...convertedData,
             id: projectDoc.id,
-            startDate: toDate(data.startDate),
-            activities: (data.activities || []).map((a: any) => ({
-                ...a,
-                currentDueDate: toDate(a.currentDueDate),
-                originalDueDate: toDate(a.originalDueDate),
-                actualDate: toDate(a.actualDate),
-                dateRevisionHistory: (a.dateRevisionHistory || []).map((h: any) => ({
-                    ...h,
-                    previousDate: toDate(h.previousDate),
-                    newDate: toDate(h.newDate),
-                    changedOn: toDate(h.changedOn),
-                }))
-            })),
-            milestones: (data.milestones || []).map((m: any) => ({
-                ...m,
-            })),
-            timeLogs: (data.timeLogs || []).map((t: any) => ({
-              ...t,
-              date: toDate(t.date),
-            }))
         } as Project;
     },
     getInvoicesForProject: async (projectId: string): Promise<Invoice[]> => {
@@ -122,16 +121,10 @@ const extendedDb = {
         const invoiceSnapshot = await getDocs(invoicesColRef);
         return invoiceSnapshot.docs.map(doc => {
             const data = doc.data();
-            // Convert Timestamps to Dates
+            const convertedData = convertTimestampsToDates(data);
             return {
-                ...data,
+                ...convertedData,
                 id: doc.id,
-                issueDate: toDate(data.issueDate),
-                dueDate: toDate(data.dueDate),
-                payments: (data.payments || []).map((p: any) => ({
-                    ...p,
-                    paymentDate: toDate(p.paymentDate)
-                }))
             } as Invoice;
         });
     },
@@ -250,7 +243,7 @@ const ActivityCard = React.forwardRef<HTMLDivElement, { activity: Activity, isOv
             <span>{activity.accountable}</span>
             <span className="flex items-center gap-1">
                 <CalendarIcon className="h-3 w-3" />
-                {format(new Date(activity.currentDueDate), 'dd-MMM')}
+                {activity.currentDueDate ? format(new Date(activity.currentDueDate), 'dd-MMM') : 'N/A'}
             </span>
         </div>
       </div>
@@ -543,7 +536,7 @@ export default function ProjectDetailsPage() {
     }
     
     const activity = project.activities.find(a => a.id === activityId);
-    if (!activity) return;
+    if (!activity || !activity.currentDueDate) return;
 
     const expectedDate = new Date(activity.currentDueDate);
     if (isAfter(actualDate, expectedDate)) {
@@ -568,7 +561,7 @@ export default function ProjectDetailsPage() {
         if (newUpdates.status === 'DONE') {
             const actualDate = new Date();
             newUpdates.actualDate = actualDate;
-            if (isAfter(actualDate, new Date(activity.currentDueDate))) {
+            if (activity.currentDueDate && isAfter(actualDate, new Date(activity.currentDueDate))) {
                  setDelayReasonData({ activityId, actualDate, reason: '' });
                  // Optimistically update the UI
                  const tempActivities = project.activities.map(a => a.id === activityId ? {...a, ...newUpdates} : a);
@@ -597,12 +590,15 @@ export default function ProjectDetailsPage() {
       toast({ variant: 'destructive', title: "A reason for the delay is required." });
       return;
     }
+    
+    const activity = project.activities.find(a => a.id === delayReasonData.activityId);
+    if (!activity || !activity.currentDueDate) return;
   
     const updatedActivities = project.activities.map(a => {
       if (a.id === delayReasonData.activityId) {
         const newRevision: DateRevision = {
           type: 'DELAY_REASON',
-          previousDate: new Date(a.currentDueDate),
+          previousDate: new Date(a.currentDueDate!),
           newDate: delayReasonData.actualDate,
           changedOn: new Date(),
           reason: delayReasonData.reason,
@@ -779,7 +775,7 @@ export default function ProjectDetailsPage() {
   }
   
   const overdueInvoices = invoices.filter(inv => 
-    (inv.status === 'SENT' || inv.status === 'PARTIALLY_PAID') && 
+    (inv.status === 'SENT' || inv.status === 'PARTIALLY_PAID') && inv.dueDate &&
     isBefore(new Date(inv.dueDate), startOfToday())
   );
   
@@ -877,7 +873,7 @@ export default function ProjectDetailsPage() {
                                                     Invoice {inv.invoiceNumber}
                                                 </p>
                                                 <p className="text-sm text-muted-foreground">
-                                                    Overdue by {differenceInDays(new Date(), new Date(inv.dueDate))} days.
+                                                    Overdue by {differenceInDays(new Date(), new Date(inv.dueDate!))} days.
                                                 </p>
                                             </div>
                                         </div>
@@ -903,7 +899,7 @@ export default function ProjectDetailsPage() {
                         </div>
                          <div className="flex flex-col gap-1">
                             <span className="text-muted-foreground">Start Date</span>
-                            <span className="font-semibold">{project.startDate ? format(toDate(project.startDate)!, "PPP") : 'N/A'}</span>
+                            <span className="font-semibold">{project.startDate ? format(new Date(project.startDate), "PPP") : 'N/A'}</span>
                         </div>
                         {canViewFinancials && (
                             <>
@@ -1067,12 +1063,12 @@ export default function ProjectDetailsPage() {
                                                                                     {rev.type === 'DELAY_REASON' ? 'Delay Recorded' : 'Forecast Changed'}
                                                                                 </p>
                                                                                 <p>
-                                                                                    {format(new Date(rev.previousDate), 'dd-MMM-yyyy')}
+                                                                                    {rev.previousDate ? format(new Date(rev.previousDate), 'dd-MMM-yyyy') : ''}
                                                                                     {' \u2192 '} 
-                                                                                    {format(new Date(rev.newDate), 'dd-MMM-yyyy')}
+                                                                                    {rev.newDate ? format(new Date(rev.newDate), 'dd-MMM-yyyy') : ''}
                                                                                 </p>
                                                                                 <p><span className="text-muted-foreground">Reason:</span> {rev.reason || 'N/A'}</p>
-                                                                                <p className="text-muted-foreground text-xs">Changed on {format(new Date(rev.changedOn), 'dd-MMM-yyyy')}</p>
+                                                                                <p className="text-muted-foreground text-xs">Changed on {rev.changedOn ? format(new Date(rev.changedOn), 'dd-MMM-yyyy') : ''}</p>
                                                                             </li>
                                                                         ))}
                                                                     </ul>
@@ -1198,7 +1194,7 @@ export default function ProjectDetailsPage() {
                                               <TableRow key={inv.id}>
                                                   <TableCell className="font-semibold">{inv.invoiceNumber}</TableCell>
                                                   <TableCell>{inv.type}</TableCell>
-                                                  <TableCell>{format(new Date(inv.issueDate), 'dd MMM yyyy')}</TableCell>
+                                                  <TableCell>{inv.issueDate ? format(new Date(inv.issueDate), 'dd MMM yyyy') : ''}</TableCell>
                                                   <TableCell className="text-right">
                                                       {project.currency} {invoiceTotal.toLocaleString()}
                                                   </TableCell>
