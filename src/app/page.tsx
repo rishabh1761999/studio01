@@ -39,25 +39,28 @@ const isObject = (item: any): item is Record<string, any> => {
 };
 
 const convertTimestampsToDates = (data: any): any => {
-    if (!data) return data;
-
-    // Firestore Timestamps have a toDate method
+    if (!data) {
+        return data;
+    }
+    // Check if it's a Firestore Timestamp
     if (typeof data.toDate === 'function') {
         return data.toDate();
     }
-
+    // If it's an array, recursively convert each item
     if (Array.isArray(data)) {
         return data.map(item => convertTimestampsToDates(item));
     }
-
+    // If it's an object, recursively convert each value
     if (isObject(data)) {
         const newData: Record<string, any> = {};
         for (const key in data) {
-            newData[key] = convertTimestampsToDates(data[key]);
+            if (Object.prototype.hasOwnProperty.call(data, key)) {
+                newData[key] = convertTimestampsToDates(data[key]);
+            }
         }
         return newData;
     }
-
+    // Return primitive values as is
     return data;
 };
 
