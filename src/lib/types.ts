@@ -8,19 +8,29 @@ export type ActivityStatus = z.infer<typeof ActivityStatusSchema>;
 
 export const ActivitySchema = z.object({
     id: z.string(),
-    name: z.string(),
-    status: ActivityStatusSchema,
+    name: z.string().min(1, "Activity name is required"),
+    accountable: z.string().min(1, "Accountable person is required"),
     currentDueDate: z.preprocess((arg) => {
         if (typeof arg == "string" || arg instanceof Date) return new Date(arg);
-    }, z.date()),
+    }, z.date({ required_error: 'A due date is required.' })),
     originalDueDate: z.preprocess((arg) => {
         if (typeof arg == "string" || arg instanceof Date) return new Date(arg);
     }, z.date()).optional(),
     actualDate: z.preprocess((arg) => {
         if (typeof arg == "string" || arg instanceof Date) return new Date(arg);
     }, z.date()).optional(),
+    status: ActivityStatusSchema.default('To Do'),
 });
 export type Activity = z.infer<typeof ActivitySchema>;
+
+export const PaymentMilestoneSchema = z.object({
+    id: z.string(),
+    title: z.string().min(1, "Milestone title is required"),
+    amount: z.coerce.number().min(0, "Amount must be positive"),
+    activityId: z.string().min(1, "You must link an activity"),
+});
+export type PaymentMilestone = z.infer<typeof PaymentMilestoneSchema>;
+
 
 export const TimeLogSchema = z.object({
     id: z.string(),
@@ -36,13 +46,21 @@ export type TimeLog = z.infer<typeof TimeLogSchema>;
 
 export const ProjectSchema = z.object({
   id: z.string(),
-  projectNumber: z.string(),
+  projectNumber: z.string().min(1, "Project Number is required"),
   name: z.string(),
-  description: z.string(),
-  clientName: z.string().optional(),
-  priority: PrioritySchema.optional(),
-  status: z.string(),
-  activities: z.array(ActivitySchema),
+  description: z.string().min(1, "Description is required"),
+  clientName: z.string().min(1, "Client Name is required"),
+  startDate: z.preprocess((arg) => {
+    if (typeof arg == "string" || arg instanceof Date) return new Date(arg);
+    }, z.date({ required_error: 'A start date is required.' })).optional(),
+  poNumber: z.string().optional(),
+  poAmount: z.coerce.number().optional(),
+  projectedHours: z.coerce.number().optional(),
+  currency: z.enum(['INR', 'USD']).optional(),
+  priority: PrioritySchema.default('Medium'),
+  status: z.string().default('Not Started'),
+  activities: z.array(ActivitySchema).max(80, "You can add a maximum of 80 activities"),
+  paymentMilestones: z.array(PaymentMilestoneSchema).optional().default([]),
   timeLogs: z.array(TimeLogSchema).optional().default([]),
 });
 export type Project = z.infer<typeof ProjectSchema>;

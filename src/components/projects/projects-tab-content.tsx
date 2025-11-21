@@ -24,6 +24,7 @@ const initialProjects: Project[] = [
     status: "In Progress",
     activities: [],
     timeLogs: [],
+    paymentMilestones: [],
   },
 ];
 
@@ -40,7 +41,12 @@ export const ProjectsTabContent = () => {
       try {
         const storedProjects = localStorage.getItem("projects");
         if (storedProjects) {
-          setProjects(JSON.parse(storedProjects));
+          const parsedProjects = JSON.parse(storedProjects).map((p: any) => ({
+            ...p,
+            startDate: p.startDate ? new Date(p.startDate) : undefined,
+            activities: p.activities.map((a:any) => ({...a, currentDueDate: new Date(a.currentDueDate)}))
+          }))
+          setProjects(parsedProjects);
         } else {
           localStorage.setItem("projects", JSON.stringify(initialProjects));
           setProjects(initialProjects);
