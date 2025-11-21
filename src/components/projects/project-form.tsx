@@ -72,8 +72,8 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
   useEffect(() => {
     const fetchData = async () => {
         if (canManageProjectCore) {
-            const vendorList = await db.getVendors();
-            setVendors(vendorList);
+            const vendorList = await db.getAllUsers();
+            setVendors(vendorList.map(u => ({id: u.id, companyName: u.username})));
         }
         if (canManageActivities) {
             const userList = await db.getAllUsers();
