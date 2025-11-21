@@ -22,9 +22,9 @@ import { cn } from '@/lib/utils';
 
 const menuItems = [
   { href: '/', label: 'Dashboard', icon: LayoutDashboard },
-  { href: '/projects', label: 'Projects', icon: Briefcase, permission: 'canManageProjects' },
-  { href: '/customers', label: 'Customers', icon: Users, permission: 'canManageCustomers' },
-  { href: '/settings', label: 'Settings', icon: Settings, permission: 'isAdmin' },
+  { href: '/projects', label: 'Projects', icon: Briefcase },
+  { href: '/customers', label: 'Customers', icon: Users },
+  { href: '/settings', label: 'Settings', icon: Settings },
 ];
 
 export function AppSidebar() {
