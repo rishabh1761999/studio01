@@ -8,7 +8,6 @@ import { getFirestore, doc, getDoc, setDoc, getDocs, collection } from 'firebase
 import { initializeFirebase } from '@/firebase';
 import { User, UserPermissions, UserRole } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
-import { setDocumentNonBlocking } from '@/firebase/non-blocking-updates';
 import { FirestorePermissionError } from '@/firebase/errors';
 import { errorEmitter } from '@/firebase/error-emitter';
 
@@ -36,17 +35,6 @@ const db = {
         const userSnapshot = await getDocs(usersCol);
         return userSnapshot.docs.map(doc => doc.data() as User);
     },
-    saveUser: (user: User) => {
-        const firestore = getFirestore();
-        const userRef = doc(firestore, 'users', user.id);
-        setDocumentNonBlocking(userRef, user, { merge: true });
-    },
-    grantAdminRole: async (userId: string) => {
-        const firestore = getFirestore();
-        const adminRoleRef = doc(firestore, 'roles_admin', userId);
-        // We can't use non-blocking here as we need to ensure it's done before proceeding.
-        await setDoc(adminRoleRef, { isAdmin: true });
-    }
 }
 
 
