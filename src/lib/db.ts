@@ -75,6 +75,12 @@ export const db = {
     },
 
     // VENDOR/CUSTOMER-related functions (example)
+    getVendors: async (): Promise<Vendor[]> => {
+        const firestore = getFirestore();
+        const vendorsCol = collection(firestore, 'vendors');
+        const vendorSnapshot = await getDocs(vendorsCol);
+        return vendorSnapshot.docs.map(doc => doc.data() as Vendor);
+    },
     saveVendor: async (vendor: Vendor) => {
         const firestore = getFirestore();
         const vendorRef = doc(firestore, 'vendors', vendor.id);
