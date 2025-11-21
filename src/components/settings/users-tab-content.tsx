@@ -2,7 +2,7 @@
 
 import { useState, useCallback, useEffect } from 'react';
 import { useToast } from '@/hooks/use-toast';
-import type { User } from '@/lib/types';
+import type { User, UserPermissions } from '@/lib/types';
 import {
   Card,
   CardContent,
@@ -37,7 +37,7 @@ const db = {
         const userSnapshot = await getDocs(usersCol);
         return userSnapshot.docs.map(doc => doc.data() as User);
     },
-    saveUser: (user: Partial<User>): void => {
+    saveUser: (user: User): void => {
         const firestore = getFirestore();
         if (!user.id) throw new Error("User ID is required");
         const userRef = doc(firestore, 'users', user.id);
@@ -99,7 +99,12 @@ export const UsersTabContent = () => {
 
         try {
             if (selectedUser?.id) { // Editing existing user
-                db.saveUser({ ...userData, id: selectedUser.id });
+                const finalUserData: User = {
+                    ...selectedUser,
+                    ...userData,
+                    permissions: userData.permissions as UserPermissions,
+                };
+                db.saveUser(finalUserData);
                 toast({ title: "User updated successfully." });
 
             } else { // Creating new user
@@ -121,7 +126,7 @@ export const UsersTabContent = () => {
                     username: userData.username,
                     email: userData.email,
                     role: userData.role || 'Member',
-                    permissions: userData.permissions!,
+                    permissions: userData.permissions as UserPermissions,
                 };
                 db.saveUser(finalUserData);
                 
@@ -132,7 +137,7 @@ export const UsersTabContent = () => {
             loadUsers();
         } catch(e: any) {
             console.error("Error saving user:", e);
-            toast({ variant: 'destructive', title: "Error saving user.", description: e.message });
+            toast({ variant: "destructive", title: "Error saving user.", description: e.message });
         }
     };
 
