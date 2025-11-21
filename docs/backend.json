@@ -1,0 +1,427 @@
+{
+  "entities": {
+    "User": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "User",
+      "type": "object",
+      "description": "Represents a user within the ProMaestro application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the User entity."
+        },
+        "email": {
+          "type": "string",
+          "description": "User's email address.",
+          "format": "email"
+        },
+        "firstName": {
+          "type": "string",
+          "description": "User's first name."
+        },
+        "lastName": {
+          "type": "string",
+          "description": "User's last name."
+        },
+        "role": {
+          "type": "string",
+          "description": "User's role within the application (e.g., Admin, Member)."
+        },
+        "permissions": {
+          "type": "array",
+          "description": "List of permissions assigned to the user.",
+          "items": {
+            "type": "string"
+          }
+        }
+      },
+      "required": [
+        "id",
+        "email",
+        "firstName",
+        "lastName",
+        "role"
+      ]
+    },
+    "Project": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Project",
+      "type": "object",
+      "description": "Represents a project managed within the application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Project entity."
+        },
+        "title": {
+          "type": "string",
+          "description": "Title of the project."
+        },
+        "description": {
+          "type": "string",
+          "description": "Description of the project."
+        },
+        "startDate": {
+          "type": "string",
+          "description": "Project start date.",
+          "format": "date-time"
+        },
+        "endDate": {
+          "type": "string",
+          "description": "Project end date.",
+          "format": "date-time"
+        },
+        "clientId": {
+          "type": "string",
+          "description": "Reference to Client. (Relationship: Client 1:N Project)"
+        }
+      },
+      "required": [
+        "id",
+        "title",
+        "startDate",
+        "endDate",
+        "clientId"
+      ]
+    },
+    "Client": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Client",
+      "type": "object",
+      "description": "Represents a client or customer associated with projects.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Client entity."
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the client."
+        },
+        "contactEmail": {
+          "type": "string",
+          "description": "Client's contact email address.",
+          "format": "email"
+        },
+        "contactPhone": {
+          "type": "string",
+          "description": "Client's contact phone number."
+        }
+      },
+      "required": [
+        "id",
+        "name",
+        "contactEmail"
+      ]
+    },
+    "Activity": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Activity",
+      "type": "object",
+      "description": "Represents a task or activity within a project.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Activity entity."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Reference to Project. (Relationship: Project 1:N Activity)"
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the activity."
+        },
+        "description": {
+          "type": "string",
+          "description": "Description of the activity."
+        },
+        "dueDate": {
+          "type": "string",
+          "description": "Due date for the activity.",
+          "format": "date-time"
+        },
+        "status": {
+          "type": "string",
+          "description": "Status of the activity (e.g., To Do, In Progress, Done)."
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "name",
+        "dueDate",
+        "status"
+      ]
+    },
+    "Milestone": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Milestone",
+      "type": "object",
+      "description": "Represents a milestone within a project.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Milestone entity."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Reference to Project. (Relationship: Project 1:N Milestone)"
+        },
+        "name": {
+          "type": "string",
+          "description": "Name of the milestone."
+        },
+        "dueDate": {
+          "type": "string",
+          "description": "Due date for the milestone.",
+          "format": "date-time"
+        },
+        "isCompleted": {
+          "type": "boolean",
+          "description": "Indicates whether the milestone is completed."
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "name",
+        "dueDate",
+        "isCompleted"
+      ]
+    },
+    "Invoice": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "Invoice",
+      "type": "object",
+      "description": "Represents an invoice for a project.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Invoice entity."
+        },
+        "projectId": {
+          "type": "string",
+          "description": "Reference to Project. (Relationship: Project 1:N Invoice)"
+        },
+        "invoiceNumber": {
+          "type": "string",
+          "description": "Invoice number."
+        },
+        "issueDate": {
+          "type": "string",
+          "description": "Date the invoice was issued.",
+          "format": "date-time"
+        },
+        "dueDate": {
+          "type": "string",
+          "description": "Due date for the invoice.",
+          "format": "date-time"
+        },
+        "amount": {
+          "type": "number",
+          "description": "Amount of the invoice."
+        },
+        "status": {
+          "type": "string",
+          "description": "Status of the invoice (e.g., Draft, Sent, Paid)."
+        }
+      },
+      "required": [
+        "id",
+        "projectId",
+        "invoiceNumber",
+        "issueDate",
+        "dueDate",
+        "amount",
+        "status"
+      ]
+    },
+    "OrganizationProfile": {
+      "$schema": "http://json-schema.org/draft-07/schema#",
+      "title": "OrganizationProfile",
+      "type": "object",
+      "description": "Represents the profile of the organization using the application.",
+      "properties": {
+        "id": {
+          "type": "string",
+          "description": "Unique identifier for the Organization Profile entity."
+        },
+        "companyName": {
+          "type": "string",
+          "description": "Name of the company."
+        },
+        "address": {
+          "type": "string",
+          "description": "Address of the company."
+        },
+        "logoUrl": {
+          "type": "string",
+          "description": "URL of the company logo.",
+          "format": "uri"
+        },
+        "signatureUrl": {
+          "type": "string",
+          "description": "URL of the company signature image.",
+          "format": "uri"
+        }
+      },
+      "required": [
+        "id",
+        "companyName",
+        "address"
+      ]
+    }
+  },
+  "auth": {
+    "providers": [
+      "password",
+      "anonymous"
+    ]
+  },
+  "firestore": {
+    "structure": [
+      {
+        "path": "/users/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Stores user profiles. Uses path-based ownership for access control.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/projects/{projectId}",
+        "definition": {
+          "entityName": "Project",
+          "schema": {
+            "$ref": "#/backend/entities/Project"
+          },
+          "description": "Stores project data. Includes a 'members' map for collaborative access control. The 'members' map denormalizes user roles for authorization independence.",
+          "params": [
+            {
+              "name": "projectId",
+              "description": "The unique identifier for the project."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/projects/{projectId}/activities/{activityId}",
+        "definition": {
+          "entityName": "Activity",
+          "schema": {
+            "$ref": "#/backend/entities/Activity"
+          },
+          "description": "Stores activities associated with a project. Inherits access control from the parent project's 'members' map. Denormalized 'members' map from project.",
+          "params": [
+            {
+              "name": "projectId",
+              "description": "The unique identifier for the parent project."
+            },
+            {
+              "name": "activityId",
+              "description": "The unique identifier for the activity."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/projects/{projectId}/milestones/{milestoneId}",
+        "definition": {
+          "entityName": "Milestone",
+          "schema": {
+            "$ref": "#/backend/entities/Milestone"
+          },
+          "description": "Stores milestones associated with a project. Inherits access control from the parent project's 'members' map. Denormalized 'members' map from project.",
+          "params": [
+            {
+              "name": "projectId",
+              "description": "The unique identifier for the parent project."
+            },
+            {
+              "name": "milestoneId",
+              "description": "The unique identifier for the milestone."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/projects/{projectId}/invoices/{invoiceId}",
+        "definition": {
+          "entityName": "Invoice",
+          "schema": {
+            "$ref": "#/backend/entities/Invoice"
+          },
+          "description": "Stores invoices associated with a project. Inherits access control from the parent project's 'members' map. Denormalized 'members' map from project.",
+          "params": [
+            {
+              "name": "projectId",
+              "description": "The unique identifier for the parent project."
+            },
+            {
+              "name": "invoiceId",
+              "description": "The unique identifier for the invoice."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/clients/{clientId}",
+        "definition": {
+          "entityName": "Client",
+          "schema": {
+            "$ref": "#/backend/entities/Client"
+          },
+          "description": "Stores client information. Access controlled by admins.",
+          "params": [
+            {
+              "name": "clientId",
+              "description": "The unique identifier for the client."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/organization_profiles/{organizationProfileId}",
+        "definition": {
+          "entityName": "OrganizationProfile",
+          "schema": {
+            "$ref": "#/backend/entities/OrganizationProfile"
+          },
+          "description": "Stores organization profile information. Access controlled by admins.",
+          "params": [
+            {
+              "name": "organizationProfileId",
+              "description": "The unique identifier for the organization profile."
+            }
+          ]
+        }
+      },
+      {
+        "path": "/roles_admin/{userId}",
+        "definition": {
+          "entityName": "User",
+          "schema": {
+            "$ref": "#/backend/entities/User"
+          },
+          "description": "Indicates admin role. Existence of document grants admin privileges.",
+          "params": [
+            {
+              "name": "userId",
+              "description": "The unique identifier for the user."
+            }
+          ]
+        }
+      }
+    ],
+    "reasoning": "The Firestore data structure is designed to support the ProMaestro application's requirements for project management, customer management, and invoicing, while adhering to the principles of Authorization Independence, Clarity of Intent, DBAC, and QAPs. The structure emphasizes denormalization and segregation to ensure secure and scalable access control.\n\n**Authorization Independence:** Authorization Independence is achieved by storing authorization data directly within the documents where it is needed, rather than relying on hierarchical `get()` calls. For example, instead of relying on the user's role stored in the `/users/{userId}` document, permissions relevant to projects or other entities are denormalized within those entities or associated subcollections. For collaborative scenarios like projects, the `members` map, which includes the user's role within the project (e.g., 'owner', 'editor', 'viewer'), is stored directly within the project document, allowing access rules to be evaluated without reading parent documents. This approach ensures that security rules remain atomic and efficient, enabling the use of transactions and batches without compromising security.\n\n**Structural Segregation:** Structural Segregation is applied to separate data with different access requirements into different collections. For instance, user profiles are stored in the `/users/{userId}` collection, which is path-based ownership. Project data and related information are housed in the `/projects/{projectId}` and its subcollections `/projects/{projectId}/activities/{activityId}` and `/projects/{projectId}/invoices/{invoiceId}`.\n\n**Access Modeling:** Access Modeling follows consistent patterns for authorization. User-owned data utilizes Path-Based ownership (`/users/{userId}/...`). Collaborative data leverages the Membership Map (`members: {uid1: \"role\", uid2: \"role\"}`) when applicable. In the case of `/projects`, the access is managed through a `members` map. In the case of users, access can be determined by the existence of a document in collections like `/roles_admin/{userId}`. This facilitates simple and robust security rules.\n\n**QAPs (Rules are not Filters):** The structure supports secure `list` operations by avoiding the need to filter based on data within documents. Instead, data is segregated into collections based on access requirements. For example, listing projects a user has access to can be accomplished by querying the `/projects` collection and filtering based on membership in the `members` map. By denormalizing the user roles, it avoid the need for filtering and complex queries.\n\nIn summary, this structure promotes a secure, scalable, and maintainable Firestore database by prioritizing authorization independence, structural segregation, consistent access modeling, and clear data representation."
+  }
+}
