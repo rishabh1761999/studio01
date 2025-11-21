@@ -95,11 +95,8 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
   const onSubmit = async (data: Project) => {
     try {
         data.name = data.description.substring(0, 20) + '...';
-        if (project?.id) {
-          data.id = project.id; // Ensure existing ID is preserved on edit
-        }
         await db.saveProject(data);
-        toast({ title: `Project ${project ? 'updated' : 'created'}.`});
+        toast({ title: `Project ${project?.id ? 'updated' : 'created'}.`});
         onSave();
     } catch(error) {
         console.error("Failed to save project:", error);
