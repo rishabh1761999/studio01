@@ -88,41 +88,51 @@ const extendedDb = {
             return null;
         }
 
-        const data = projectDoc.data() as Project;
-        // Convert Firestore Timestamps to Date objects
+        const data = projectDoc.data();
+        
+        // Convert Firestore Timestamps to Date objects deeply
         return {
             ...data,
+            id: projectDoc.id,
             startDate: toDate(data.startDate),
-            activities: (data.activities || []).map(a => ({
+            activities: (data.activities || []).map((a: any) => ({
                 ...a,
-                currentDueDate: toDate(a.currentDueDate) || new Date(),
+                currentDueDate: toDate(a.currentDueDate),
                 originalDueDate: toDate(a.originalDueDate),
                 actualDate: toDate(a.actualDate),
-                dateRevisionHistory: (a.dateRevisionHistory || []).map(h => ({
+                dateRevisionHistory: (a.dateRevisionHistory || []).map((h: any) => ({
                     ...h,
-                    previousDate: toDate(h.previousDate) || new Date(),
-                    newDate: toDate(h.newDate) || new Date(),
-                    changedOn: toDate(h.changedOn) || new Date(),
+                    previousDate: toDate(h.previousDate),
+                    newDate: toDate(h.newDate),
+                    changedOn: toDate(h.changedOn),
                 }))
             })),
-        };
+            milestones: (data.milestones || []).map((m: any) => ({
+                ...m,
+            })),
+            timeLogs: (data.timeLogs || []).map((t: any) => ({
+              ...t,
+              date: toDate(t.date),
+            }))
+        } as Project;
     },
     getInvoicesForProject: async (projectId: string): Promise<Invoice[]> => {
         const firestore = getFirestore();
         const invoicesColRef = collection(firestore, 'projects', projectId, 'invoices');
         const invoiceSnapshot = await getDocs(invoicesColRef);
         return invoiceSnapshot.docs.map(doc => {
-            const data = doc.data() as Invoice;
+            const data = doc.data();
             // Convert Timestamps to Dates
             return {
                 ...data,
-                issueDate: toDate(data.issueDate) || new Date(),
-                dueDate: toDate(data.dueDate) || new Date(),
-                payments: (data.payments || []).map(p => ({
+                id: doc.id,
+                issueDate: toDate(data.issueDate),
+                dueDate: toDate(data.dueDate),
+                payments: (data.payments || []).map((p: any) => ({
                     ...p,
-                    paymentDate: toDate(p.paymentDate) || new Date()
+                    paymentDate: toDate(p.paymentDate)
                 }))
-            };
+            } as Invoice;
         });
     },
     saveInvoice: async (projectId: string, invoice: Invoice) => {
@@ -1296,3 +1306,5 @@ export default function ProjectDetailsPage() {
     </SidebarProvider>
   );
 }
+
+    

@@ -59,15 +59,25 @@ export default function ProjectsPage() {
     const projectsCol = collection(firestore, 'projects');
     const projectSnapshot = await getDocs(projectsCol);
     const projectList = projectSnapshot.docs.map(doc => {
-      const data = doc.data() as Project;
+      const data = doc.data();
       return {
         ...data,
+        id: doc.id,
         startDate: toDate(data.startDate),
-        activities: (data.activities || []).map(a => ({
+        activities: (data.activities || []).map((a: any) => ({
             ...a, 
-            currentDueDate: toDate(a.currentDueDate) || new Date()
-        }))
-      };
+            currentDueDate: toDate(a.currentDueDate),
+            originalDueDate: toDate(a.originalDueDate),
+            actualDate: toDate(a.actualDate),
+        })),
+        milestones: (data.milestones || []).map((m: any) => ({
+          ...m,
+        })),
+        timeLogs: (data.timeLogs || []).map((t: any) => ({
+          ...t,
+          date: toDate(t.date),
+        })),
+      } as Project;
     });
     setProjects(projectList);
   }, []);
@@ -261,3 +271,5 @@ export default function ProjectsPage() {
     </SidebarProvider>
   );
 }
+
+    
