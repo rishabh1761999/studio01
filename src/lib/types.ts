@@ -60,7 +60,7 @@ export const ProjectSchema = z.object({
   name: z.string(),
   description: z.string().min(1, "Description is required"),
   clientName: z.string().min(1, "Client Name is required"),
-  startDate: dateSchema.optional(),
+  startDate: z.union([z.date(), z.string()]),
   poNumber: z.string().optional(),
   poAmount: z.coerce.number().optional(),
   projectedHours: z.coerce.number().optional(),

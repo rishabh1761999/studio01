@@ -4,7 +4,7 @@
 import React, { useState, useEffect } from 'react';
 import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
-import { ProjectSchema, type Project, type Vendor } from '@/lib/types';
+import { ProjectSchema, type Project, type Vendor, ActivitySchema } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import {
   Form,
@@ -67,10 +67,9 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
   const form = useForm<Project>({
     resolver: zodResolver(ProjectSchema),
     defaultValues: project?.id ? {
-        ...project,
-        startDate: project.startDate ? new Date(project.startDate) : new Date(),
-        activities: (project.activities || []).map(a => ({...a, currentDueDate: new Date(a.currentDueDate)})),
-        milestones: (project.milestones || []).map(m => ({...m}))
+      ...project,
+      startDate: project.startDate ? new Date(project.startDate) : new Date(),
+      activities: (project.activities || []).map(a => ({...a, currentDueDate: new Date(a.currentDueDate)})),
     } : {
       id: uuidv4(),
       projectNumber: `PROJ-${Math.floor(1000 + Math.random() * 9000)}`,
@@ -108,20 +107,16 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
         
         // Create a deep copy to avoid mutating the original form data
         const dataToSave = JSON.parse(JSON.stringify(data));
-
+        
         // Convert Date objects back to ISO strings for Firestore
-        if (dataToSave.startDate) {
-            dataToSave.startDate = new Date(dataToSave.startDate).toISOString();
-        }
-        if (dataToSave.activities) {
-            dataToSave.activities = dataToSave.activities.map((activity: any) => ({
-                ...activity,
-                currentDueDate: new Date(activity.currentDueDate).toISOString(),
-                ...(activity.originalDueDate && { originalDueDate: new Date(activity.originalDueDate).toISOString() }),
-                ...(activity.actualDate && { actualDate: new Date(activity.actualDate).toISOString() }),
-            }));
-        }
-
+        dataToSave.startDate = new Date(dataToSave.startDate).toISOString();
+        dataToSave.activities = dataToSave.activities.map((activity: any) => ({
+            ...activity,
+            currentDueDate: new Date(activity.currentDueDate).toISOString(),
+            ...(activity.originalDueDate && { originalDueDate: new Date(activity.originalDueDate).toISOString() }),
+            ...(activity.actualDate && { actualDate: new Date(activity.actualDate).toISOString() }),
+        }));
+        
         await db.saveProject(dataToSave);
         toast({ title: `Project ${project?.id ? 'updated' : 'created'}.`});
         onSave();
@@ -293,7 +288,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
           </div>
         )}
 
-        {canManageProjectCore && <Separator />}
+        {(canManageProjectCore && canManageActivities) && <Separator />}
 
         {canManageActivities && (
           <div>
@@ -302,7 +297,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                       <h2 className="text-xl font-semibold">Activities</h2>
                       <p className="text-sm text-muted-foreground">Define project tasks. Max 80 activities.</p>
                   </div>
-                  <Button type="button" variant="outline" onClick={() => appendActivity({ id: uuidv4(), name: '', accountable: '', currentDueDate: new Date(), status: 'TODO' })}>
+                  <Button type="button" variant="outline" onClick={() => appendActivity({ id: uuidv4(), name: '', accountable: '', currentDueDate: new Date(), status: 'TODO', isCritical: false })}>
                       <PlusCircle className="mr-2 h-4 w-4" /> Add Activity
                   </Button>
               </div>
