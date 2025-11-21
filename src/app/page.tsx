@@ -41,15 +41,16 @@ const isObject = (item: any): item is Record<string, any> => {
 const convertTimestampsToDates = (data: any): any => {
     if (!data) return data;
 
+    // Firestore Timestamps have a toDate method
+    if (typeof data.toDate === 'function') {
+        return data.toDate();
+    }
+
     if (Array.isArray(data)) {
         return data.map(item => convertTimestampsToDates(item));
     }
 
     if (isObject(data)) {
-        if (data.seconds !== undefined && data.nanoseconds !== undefined && typeof data.toDate === 'function') {
-            return data.toDate();
-        }
-
         const newData: Record<string, any> = {};
         for (const key in data) {
             newData[key] = convertTimestampsToDates(data[key]);
@@ -277,5 +278,3 @@ export default function ProjectsPage() {
     </SidebarProvider>
   );
 }
-
-    
