@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect, useRef } from 'react';
+import React from 'react';
 import * as XLSX from 'xlsx';
 import { useToast } from '@/hooks/use-toast';
 import type { Vendor } from '@/lib/types';
@@ -19,39 +19,31 @@ import { DeleteConfirmationDialog } from '@/components/shared/delete-confirmatio
 import { CustomerForm } from './customer-form';
 import { Download, Edit, FileUp, PlusCircle, Trash2, Upload } from 'lucide-react';
 
-const initialVendors: Vendor[] = [
-    { id: '1', companyName: 'Client A', contactPerson: 'John Doe', email: 'john.doe@clienta.com' }
-];
+// This is a mock DB call
+const db = {
+    saveAllVendors: async (vendors: Vendor[]) => {
+        const existingVendors = JSON.parse(localStorage.getItem('vendors') || '[]');
+        const updatedVendors = [...existingVendors, ...vendors];
+        localStorage.setItem('vendors', JSON.stringify(updatedVendors));
+    },
+    deleteVendor: async (vendorId: string) => {
+        let vendors = JSON.parse(localStorage.getItem('vendors') || '[]');
+        vendors = vendors.filter((v: Vendor) => v.id !== vendorId);
+        localStorage.setItem('vendors', JSON.stringify(vendors));
+    }
+}
 
-export const CustomerTabContent = () => {
-    const [vendors, setVendors] = useState<Vendor[]>([]);
-    const [isFormOpen, setIsFormOpen] = useState(false);
-    const [selectedVendor, setSelectedVendor] = useState<Partial<Vendor> | null>(null);
+
+export const CustomerTabContent = React.memo(({ loadVendors, vendors }: { loadVendors: () => void, vendors: Vendor[] }) => {
+    const [isFormOpen, setIsFormOpen] = React.useState(false);
+    const [selectedVendor, setSelectedVendor] = React.useState<Partial<Vendor> | null>(null);
     const { toast } = useToast();
-    const importCustomerInputRef = useRef<HTMLInputElement>(null);
-    const [isImportDialogOpen, setIsImportDialogOpen] = useState(false);
+    const importCustomerInputRef = React.useRef<HTMLInputElement>(null);
+    const [isImportDialogOpen, setIsImportDialogOpen] = React.useState(false);
     
-    // Mock user with permissions
+    // Mock user permissions
     const canManageCustomers = true;
 
-    const loadVendors = () => {
-        try {
-            const storedVendors = localStorage.getItem("vendors");
-            if (storedVendors) {
-                setVendors(JSON.parse(storedVendors));
-            } else {
-                localStorage.setItem("vendors", JSON.stringify(initialVendors));
-                setVendors(initialVendors);
-            }
-        } catch (error) {
-            console.error("Failed to load vendors:", error);
-            setVendors(initialVendors);
-        }
-    };
-
-    useEffect(() => {
-        loadVendors();
-    }, []);
 
     const handleEdit = (vendor: Vendor) => {
         if (!canManageCustomers) { toast({ variant: 'destructive', title: 'Permission Denied'}); return; }
@@ -61,37 +53,26 @@ export const CustomerTabContent = () => {
 
     const handleAddNew = () => {
         if (!canManageCustomers) { toast({ variant: 'destructive', title: 'Permission Denied'}); return; }
-        setSelectedVendor({ id: crypto.randomUUID() });
+        setSelectedVendor(null);
         setIsFormOpen(true);
     };
 
     const handleDelete = async (vendorId: string) => {
         if (!canManageCustomers) { toast({ variant: 'destructive', title: 'Permission Denied'}); return; }
         try {
-            const updatedVendors = vendors.filter(v => v.id !== vendorId);
-            localStorage.setItem("vendors", JSON.stringify(updatedVendors));
-            setVendors(updatedVendors);
+            await db.deleteVendor(vendorId);
             toast({ title: "Customer deleted." });
+            loadVendors();
         } catch (error) {
             console.error("Failed to delete vendor:", error);
             toast({ variant: 'destructive', title: "Error deleting customer." });
         }
     };
     
-    const onFormSave = (savedVendor: Vendor) => {
-        const isNew = !vendors.some(v => v.id === savedVendor.id);
-        let updatedVendors;
-        if (isNew) {
-            updatedVendors = [...vendors, savedVendor];
-        } else {
-            updatedVendors = vendors.map(v => v.id === savedVendor.id ? savedVendor : v);
-        }
-        localStorage.setItem("vendors", JSON.stringify(updatedVendors));
-        setVendors(updatedVendors);
-        
+    const onFormSave = () => {
         setIsFormOpen(false);
         setSelectedVendor(null);
-        toast({ title: `Customer ${isNew ? 'added' : 'updated'}.` });
+        loadVendors();
     };
 
     const handleExportCustomers = () => {
@@ -150,10 +131,9 @@ export const CustomerTabContent = () => {
                 }).filter(Boolean) as Vendor[];
 
                 if (newVendors.length > 0) {
-                    const updatedVendors = [...vendors, ...newVendors];
-                    localStorage.setItem("vendors", JSON.stringify(updatedVendors));
-                    setVendors(updatedVendors);
+                    await db.saveAllVendors(newVendors);
                     toast({ title: `${newVendors.length} customers imported successfully!` });
+                    loadVendors();
                     setIsImportDialogOpen(false);
                 } else {
                     toast({ variant: 'destructive', title: "No valid customers found in the file." });
@@ -173,7 +153,7 @@ export const CustomerTabContent = () => {
 
     return (
         <>
-            <Dialog open={isImportDialogOpen} onOpenChange={setIsImportDialogOpen}>
+             <Dialog open={isImportDialogOpen} onOpenChange={setIsImportDialogOpen}>
                 <DialogContent>
                     <DialogHeader>
                         <DialogTitle>Bulk Import Customers / Clients</DialogTitle>
@@ -202,8 +182,7 @@ export const CustomerTabContent = () => {
                     </div>
                 </DialogContent>
             </Dialog>
-
-            <div className="flex items-center justify-between">
+            <div className="flex items-center justify-between mb-6">
                 <div>
                   <h1 className="text-3xl font-bold tracking-tight">Customers</h1>
                   <p className="text-muted-foreground">
@@ -227,7 +206,7 @@ export const CustomerTabContent = () => {
                             </DialogTrigger>
                             <DialogContent>
                                 <DialogHeader>
-                                    <DialogTitle>{selectedVendor?.companyName ? 'Edit Customer / Client' : 'Add New Customer / Client'}</DialogTitle>
+                                    <DialogTitle>{selectedVendor ? 'Edit Customer / Client' : 'Add New Customer / Client'}</DialogTitle>
                                 </DialogHeader>
                                 <CustomerForm vendor={selectedVendor} onSave={onFormSave} onCancel={() => setIsFormOpen(false)} />
                             </DialogContent>
@@ -237,25 +216,24 @@ export const CustomerTabContent = () => {
                 </div>
             </div>
             
-            <div className="mt-6">
-                <Table>
-                    <TableHeader>
-                        <TableRow>
-                            <TableHead>Company Name</TableHead>
-                            <TableHead>Contact Person</TableHead>
-                            <TableHead>Email</TableHead>
-                            {canManageCustomers && <TableHead>Actions</TableHead>}
-                        </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                        {vendors.map((vendor) => (
-                            <TableRow key={vendor.id}>
-                                <TableCell>{vendor.companyName}</TableCell>
-                                <TableCell>{vendor.contactPerson}</TableCell>
-                                <TableCell>{vendor.email}</TableCell>
-                                {canManageCustomers && (
-                                <TableCell>
-                                  <div className="flex gap-2">
+            <Table>
+                <TableHeader>
+                    <TableRow>
+                        <TableHead>Company Name</TableHead>
+                        <TableHead>Contact Person</TableHead>
+                        <TableHead>Email</TableHead>
+                        {canManageCustomers && <TableHead>Actions</TableHead>}
+                    </TableRow>
+                </TableHeader>
+                <TableBody>
+                    {vendors.map((vendor) => (
+                        <TableRow key={vendor.id}>
+                            <TableCell>{vendor.companyName}</TableCell>
+                            <TableCell>{vendor.contactPerson}</TableCell>
+                            <TableCell>{vendor.email}</TableCell>
+                            {canManageCustomers && (
+                            <TableCell>
+                                <div className="flex gap-2">
                                     <Button variant="ghost" size="icon" onClick={() => handleEdit(vendor)}>
                                         <Edit className="h-4 w-4" />
                                     </Button>
@@ -267,15 +245,15 @@ export const CustomerTabContent = () => {
                                         </AlertDialogTrigger>
                                         <DeleteConfirmationDialog onConfirm={() => handleDelete(vendor.id)} />
                                     </AlertDialog>
-                                  </div>
-                                </TableCell>
-                                )}
-                            </TableRow>
-                        ))}
-                    </TableBody>
-                </Table>
-                {vendors.length === 0 && <p className="text-center text-muted-foreground p-8">No customers or clients added yet.</p>}
-            </div>
+                                </div>
+                            </TableCell>
+                            )}
+                        </TableRow>
+                    ))}
+                </TableBody>
+            </Table>
+            {vendors.length === 0 && <p className="text-center text-muted-foreground p-8">No customers or clients added yet.</p>}
         </>
     )
-};
+});
+CustomerTabContent.displayName = "CustomerTabContent";

@@ -1,14 +1,13 @@
 'use client';
 
 import React, { useState, useEffect } from 'react';
-import { useForm, useFieldArray, Controller } from 'react-hook-form';
+import { useForm, useFieldArray } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { ProjectSchema, type Project, type Vendor } from '@/lib/types';
 import { Button } from '@/components/ui/button';
 import {
   Form,
   FormControl,
-  FormDescription,
   FormField,
   FormItem,
   FormLabel,
@@ -17,21 +16,36 @@ import {
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Calendar } from '@/components/ui/calendar';
 import { CalendarIcon, PlusCircle, Trash2 } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { format } from 'date-fns';
 import { Separator } from '../ui/separator';
+import { useToast } from '@/hooks/use-toast';
+import { DateField } from '../shared/date-field';
+
+// This is a mock DB call
+const db = {
+    saveProject: async (project: Project) => {
+        const projects = JSON.parse(localStorage.getItem('projects') || '[]');
+        const index = projects.findIndex((p: Project) => p.id === project.id);
+        if (index > -1) {
+            projects[index] = project;
+        } else {
+            projects.push(project);
+        }
+        localStorage.setItem('projects', JSON.stringify(projects));
+        return project;
+    }
+}
+
 
 interface ProjectFormProps {
   project: Partial<Project> | null;
-  onSave: (project: Project) => void;
+  onSave: () => void;
   onCancel: () => void;
 }
 
 export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => {
   const [vendors, setVendors] = useState<Vendor[]>([]);
+  const { toast } = useToast();
 
   useEffect(() => {
     const storedVendors = localStorage.getItem('vendors');
@@ -42,22 +56,26 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
 
   const form = useForm<Project>({
     resolver: zodResolver(ProjectSchema),
-    defaultValues: {
-      id: project?.id || crypto.randomUUID(),
-      projectNumber: project?.projectNumber || '',
-      name: project?.name || '', // Will be derived from description
-      description: project?.description || '',
-      clientName: project?.clientName || '',
-      startDate: project?.startDate ? new Date(project.startDate) : new Date(),
-      poNumber: project?.poNumber || '',
-      poAmount: project?.poAmount || 0,
-      projectedHours: project?.projectedHours || 0,
-      currency: project?.currency || 'INR',
-      priority: project?.priority || 'Medium',
-      status: project?.status || 'Not Started',
-      activities: project?.activities || [],
-      paymentMilestones: project?.paymentMilestones || [],
-      timeLogs: project?.timeLogs || [],
+    defaultValues: project ? {
+        ...project,
+        startDate: project.startDate ? new Date(project.startDate) : new Date(),
+        activities: (project.activities || []).map(a => ({...a, currentDueDate: new Date(a.currentDueDate)})),
+    } : {
+      id: crypto.randomUUID(),
+      projectNumber: `PROJ-${Math.floor(1000 + Math.random() * 9000)}`,
+      name: "",
+      description: '',
+      clientName: '',
+      startDate: new Date(),
+      poNumber: '',
+      poAmount: 0,
+      projectedHours: 0,
+      currency: 'INR',
+      priority: 'Medium',
+      status: 'ACTIVE',
+      activities: [],
+      milestones: [],
+      timeLogs: [],
     },
   });
 
@@ -68,15 +86,20 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
 
   const { fields: milestoneFields, append: appendMilestone, remove: removeMilestone } = useFieldArray({
     control: form.control,
-    name: 'paymentMilestones',
+    name: 'milestones',
   });
 
   const watchedActivities = form.watch('activities');
 
-  const onSubmit = (data: Project) => {
-    // Deriving `name` from `description` as it is not in the form
-    data.name = data.description.substring(0, 20) + '...';
-    onSave(data);
+  const onSubmit = async (data: Project) => {
+    try {
+        data.name = data.description.substring(0, 20) + '...';
+        await db.saveProject(data);
+        toast({ title: `Project ${project ? 'updated' : 'created'}.`});
+        onSave();
+    } catch(error) {
+        toast({ variant: 'destructive', title: 'Error saving project.' });
+    }
   };
 
   return (
@@ -142,36 +165,9 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                     name="startDate"
                     render={({ field }) => (
                         <FormItem className="flex flex-col">
-                        <FormLabel>Start Date</FormLabel>
-                        <Popover>
-                            <PopoverTrigger asChild>
-                            <FormControl>
-                                <Button
-                                variant={'outline'}
-                                className={cn(
-                                    'pl-3 text-left font-normal',
-                                    !field.value && 'text-muted-foreground'
-                                )}
-                                >
-                                {field.value ? (
-                                    format(field.value, 'PPP')
-                                ) : (
-                                    <span>Pick a date</span>
-                                )}
-                                <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                                </Button>
-                            </FormControl>
-                            </PopoverTrigger>
-                            <PopoverContent className="w-auto p-0" align="start">
-                            <Calendar
-                                mode="single"
-                                selected={field.value}
-                                onSelect={field.onChange}
-                                initialFocus
-                            />
-                            </PopoverContent>
-                        </Popover>
-                        <FormMessage />
+                            <FormLabel>Start Date</FormLabel>
+                            <DateField value={field.value} onChange={field.onChange} />
+                            <FormMessage />
                         </FormItem>
                     )}
                 />
@@ -270,7 +266,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                     <h2 className="text-xl font-semibold">Activities</h2>
                     <p className="text-sm text-muted-foreground">Define project tasks. Max 80 activities.</p>
                 </div>
-                <Button type="button" variant="outline" onClick={() => appendActivity({ id: crypto.randomUUID(), name: '', accountable: '', currentDueDate: new Date(), status: 'To Do' })}>
+                <Button type="button" variant="outline" onClick={() => appendActivity({ id: crypto.randomUUID(), name: '', accountable: '', currentDueDate: new Date(), status: 'TODO' })}>
                     <PlusCircle className="mr-2 h-4 w-4" /> Add Activity
                 </Button>
             </div>
@@ -304,17 +300,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                         render={({ field }) => (
                              <FormItem className="flex flex-col">
                                 <FormLabel>Expected Date</FormLabel>
-                                <Popover>
-                                    <PopoverTrigger asChild>
-                                        <FormControl>
-                                            <Button variant="outline" className={cn('pl-3 text-left font-normal', !field.value && 'text-muted-foreground')}>
-                                            {field.value ? format(field.value, 'PPP') : <span>Pick a date</span>}
-                                            <CalendarIcon className="ml-auto h-4 w-4 opacity-50" />
-                                            </Button>
-                                        </FormControl>
-                                    </PopoverTrigger>
-                                    <PopoverContent className="w-auto p-0"><Calendar mode="single" selected={field.value} onSelect={field.onChange} initialFocus /></PopoverContent>
-                                </Popover>
+                                <DateField value={field.value} onChange={field.onChange} />
                                 <FormMessage />
                             </FormItem>
                         )}
@@ -334,7 +320,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
         <div>
             <div className="flex items-center justify-between mb-4">
                 <h2 className="text-xl font-semibold">Payment Milestones</h2>
-                 <Button type="button" variant="outline" onClick={() => appendMilestone({ id: crypto.randomUUID(), title: '', amount: 0, activityId: '' })}>
+                 <Button type="button" variant="outline" onClick={() => appendMilestone({ id: crypto.randomUUID(), title: '', amount: 0, linkedActivityIds: [] })}>
                     <PlusCircle className="mr-2 h-4 w-4" /> Add Milestone
                 </Button>
             </div>
@@ -342,7 +328,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                 <div key={field.id} className="grid grid-cols-1 md:grid-cols-4 items-start gap-4 p-4 border rounded-md mb-2 relative">
                     <FormField
                         control={form.control}
-                        name={`paymentMilestones.${index}.title`}
+                        name={`milestones.${index}.title`}
                         render={({ field }) => (
                             <FormItem>
                             <FormLabel>Milestone Title</FormLabel>
@@ -353,7 +339,7 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                     />
                     <FormField
                         control={form.control}
-                        name={`paymentMilestones.${index}.amount`}
+                        name={`milestones.${index}.amount`}
                         render={({ field }) => (
                             <FormItem>
                             <FormLabel>Amount</FormLabel>
@@ -364,11 +350,11 @@ export const ProjectForm = ({ project, onSave, onCancel }: ProjectFormProps) => 
                     />
                     <FormField
                         control={form.control}
-                        name={`paymentMilestones.${index}.activityId`}
+                        name={`milestones.${index}.linkedActivityIds`}
                         render={({ field }) => (
                             <FormItem>
                             <FormLabel>Link to Activity</FormLabel>
-                            <Select onValueChange={field.onChange} defaultValue={field.value}>
+                            <Select onValueChange={(value) => field.onChange([value])} defaultValue={field.value?.[0]}>
                                 <FormControl>
                                 <SelectTrigger>
                                     <SelectValue placeholder="Select an activity..." />

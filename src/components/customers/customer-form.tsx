@@ -14,29 +14,52 @@ import {
 } from '@/components/ui/form';
 import { Input } from '@/components/ui/input';
 import { Textarea } from '@/components/ui/textarea';
+import { useToast } from '@/hooks/use-toast';
+
+// This is a mock DB call
+const db = {
+    saveVendor: async (vendor: Vendor) => {
+        const vendors = JSON.parse(localStorage.getItem('vendors') || '[]');
+        const index = vendors.findIndex((v: Vendor) => v.id === vendor.id);
+        if (index > -1) {
+            vendors[index] = vendor;
+        } else {
+            vendors.push(vendor);
+        }
+        localStorage.setItem('vendors', JSON.stringify(vendors));
+        return vendor;
+    }
+}
 
 interface VendorFormProps {
   vendor: Partial<Vendor> | null;
-  onSave: (vendor: Vendor) => void;
+  onSave: () => void;
   onCancel: () => void;
 }
 
 export const CustomerForm = ({ vendor, onSave, onCancel }: VendorFormProps) => {
+  const { toast } = useToast();
   const form = useForm<Vendor>({
     resolver: zodResolver(VendorSchema),
-    defaultValues: {
-      id: vendor?.id || '',
-      companyName: vendor?.companyName || '',
-      gst: vendor?.gst || '',
-      address: vendor?.address || '',
-      contactPerson: vendor?.contactPerson || '',
-      contactNumber: vendor?.contactNumber || '',
-      email: vendor?.email || '',
+    defaultValues: vendor || {
+      id: crypto.randomUUID(),
+      companyName: '',
+      gst: '',
+      address: '',
+      contactPerson: '',
+      contactNumber: '',
+      email: '',
     },
   });
 
-  const onSubmit = (data: Vendor) => {
-    onSave(data);
+  const onSubmit = async (data: Vendor) => {
+    try {
+        await db.saveVendor(data);
+        toast({ title: `Customer ${vendor ? 'updated' : 'created'}.`});
+        onSave();
+    } catch (error) {
+        toast({ variant: 'destructive', title: 'Error saving customer.' });
+    }
   };
 
   return (
@@ -62,7 +85,7 @@ export const CustomerForm = ({ vendor, onSave, onCancel }: VendorFormProps) => {
             <FormItem>
               <FormLabel>GST Number</FormLabel>
               <FormControl>
-                <Input {...field} />
+                <Input {...field} value={field.value || ''} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -75,7 +98,7 @@ export const CustomerForm = ({ vendor, onSave, onCancel }: VendorFormProps) => {
             <FormItem>
               <FormLabel>Address</FormLabel>
               <FormControl>
-                <Textarea {...field} />
+                <Textarea {...field} value={field.value || ''} />
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -88,7 +111,7 @@ export const CustomerForm = ({ vendor, onSave, onCancel }: VendorFormProps) => {
             <FormItem>
               <FormLabel>Contact Person</FormLabel>
               <FormControl>
-                <Input {...field} />
+                <Input {...field} value={field.value || ''}/>
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -101,7 +124,7 @@ export const CustomerForm = ({ vendor, onSave, onCancel }: VendorFormProps) => {
             <FormItem>
               <FormLabel>Contact Number</FormLabel>
               <FormControl>
-                <Input {...field} />
+                <Input {...field} value={field.value || ''}/>
               </FormControl>
               <FormMessage />
             </FormItem>
@@ -114,7 +137,7 @@ export const CustomerForm = ({ vendor, onSave, onCancel }: VendorFormProps) => {
             <FormItem>
               <FormLabel>Email</FormLabel>
               <FormControl>
-                <Input type="email" {...field} />
+                <Input type="email" {...field} value={field.value || ''} />
               </FormControl>
               <FormMessage />
             </FormItem>

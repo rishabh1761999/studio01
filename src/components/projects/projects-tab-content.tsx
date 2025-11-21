@@ -1,6 +1,6 @@
 'use client';
 
-import React, { useState, useEffect } from 'react';
+import React, { useState } from 'react';
 import { useRouter } from 'next/navigation';
 import { type Project } from '@/lib/types';
 import { useToast } from '@/hooks/use-toast';
@@ -14,76 +14,34 @@ import { DeleteConfirmationDialog } from '@/components/shared/delete-confirmatio
 import { ProjectForm } from './project-form';
 import { cn } from '@/lib/utils';
 
-const initialProjects: Project[] = [
-  {
-    id: '1',
-    projectNumber: "ED252631",
-    name: "3 Ta...",
-    description: "3 Tank GA and fabrication",
-    priority: "Medium",
-    clientName: "Praj Industries",
-    status: "ACTIVE",
-    activities: [],
-    timeLogs: [],
-    paymentMilestones: [],
-    startDate: new Date(),
-  },
-];
+// This is a mock DB call
+const db = {
+    deleteProject: async (projectId: string) => {
+        let projects = JSON.parse(localStorage.getItem('projects') || '[]');
+        projects = projects.filter((p: Project) => p.id !== projectId);
+        localStorage.setItem('projects', JSON.stringify(projects));
+    }
+}
 
-export const ProjectsTabContent = () => {
-    const [projects, setProjects] = useState<Project[]>([]);
-    const [isLoading, setIsLoading] = useState(true);
+interface ProjectsTabContentProps {
+    projects: Project[];
+    isLoading: boolean;
+    loadProjects: () => void;
+    canManageProjects: boolean;
+}
+
+export const ProjectsTabContent = ({ projects, isLoading, loadProjects, canManageProjects }: ProjectsTabContentProps) => {
     const [isFormOpen, setIsFormOpen] = useState(false);
     const [selectedProject, setSelectedProject] = useState<Partial<Project> | null>(null);
     const { toast } = useToast();
     const router = useRouter();
-
-    const loadProjects = () => {
-      setIsLoading(true);
-      try {
-        const storedProjects = localStorage.getItem("projects");
-        if (storedProjects) {
-          const parsedProjects = JSON.parse(storedProjects).map((p: any) => ({
-            ...p,
-            startDate: p.startDate ? new Date(p.startDate) : undefined,
-            activities: (p.activities || []).map((a:any) => ({...a, currentDueDate: new Date(a.currentDueDate)}))
-          }))
-          setProjects(parsedProjects);
-        } else {
-          localStorage.setItem("projects", JSON.stringify(initialProjects));
-          setProjects(initialProjects);
-        }
-      } catch (error) {
-        console.error("Failed to load projects:", error);
-        setProjects(initialProjects);
-      } finally {
-        setIsLoading(false);
-      }
-    };
-    
-    useEffect(() => {
-        loadProjects();
-    }, []);
-
-    // Mock permissions
-    const canManageProjects = true;
 
     const handleAddNew = () => {
         if (!canManageProjects) {
             toast({ variant: 'destructive', title: 'Permission Denied' });
             return;
         }
-        setSelectedProject({
-          id: crypto.randomUUID(),
-          projectNumber: `PROJ-${Math.floor(1000 + Math.random() * 9000)}`,
-          name: "",
-          description: "",
-          priority: "Medium",
-          status: "Not Started",
-          activities: [],
-          timeLogs: [],
-          clientName: ""
-        });
+        setSelectedProject(null);
         setIsFormOpen(true);
     };
 
@@ -102,45 +60,35 @@ export const ProjectsTabContent = () => {
             return;
         }
         try {
-            const updatedProjects = projects.filter(p => p.id !== projectId);
-            localStorage.setItem("projects", JSON.stringify(updatedProjects));
-            setProjects(updatedProjects);
+            await db.deleteProject(projectId);
             toast({ title: 'Project deleted' });
+            loadProjects();
         } catch (error) {
             console.error("Failed to delete project:", error);
             toast({ variant: 'destructive', title: 'Error deleting project' });
         }
     };
     
-    const onFormSave = (savedProject: Project) => {
-        const isNew = !projects.some(p => p.id === savedProject.id);
-        let updatedProjects;
-        if (isNew) {
-            updatedProjects = [...projects, savedProject];
-        } else {
-            updatedProjects = projects.map(p => p.id === savedProject.id ? savedProject : p);
-        }
-        localStorage.setItem("projects", JSON.stringify(updatedProjects));
-        setProjects(updatedProjects);
-
+    const onFormSave = () => {
         setIsFormOpen(false);
         setSelectedProject(null);
-        toast({ title: `Project ${isNew ? 'created' : 'updated'}!`});
+        loadProjects();
     };
 
-    const getStatusClass = (status: string) => {
-      switch (status.toUpperCase()) {
+    const getStatusClass = (status?: string) => {
+      switch (status?.toUpperCase()) {
         case 'ACTIVE':
         case 'IN PROGRESS':
           return 'bg-blue-500 text-white';
         case 'COMPLETED':
           return 'bg-green-500 text-white';
-        case 'ON HOLD':
+        case 'ON_HOLD':
           return 'bg-yellow-500 text-white';
         default:
           return 'bg-gray-500 text-white';
       }
     };
+
 
     return (
       <>
@@ -158,9 +106,9 @@ export const ProjectsTabContent = () => {
                   </DialogTrigger>
                   <DialogContent className="max-w-4xl max-h-[90vh] overflow-y-auto">
                       <DialogHeader>
-                          <DialogTitle>{selectedProject?.projectNumber ? 'Edit Project' : 'Add New Project'}</DialogTitle>
+                          <DialogTitle>{selectedProject ? 'Edit Project' : 'Add New Project'}</DialogTitle>
                           <DialogDescription>
-                              {selectedProject?.projectNumber ? 'Update the details of your existing project.' : 'Fill in the details to create a new project.'}
+                              {selectedProject ? 'Update the details of your existing project.' : 'Fill in the details to create a new project.'}
                           </DialogDescription>
                       </DialogHeader>
                       <ProjectForm 
@@ -194,11 +142,11 @@ export const ProjectsTabContent = () => {
                         </TableRow>
                     ) : (
                         projects.map((project) => (
-                            <TableRow key={project.id} onClick={() => console.log(`Navigating to project ${project.id}`)} className="cursor-pointer">
+                            <TableRow key={project.id} onClick={() => router.push(`/projects/${project.id}`)} className="cursor-pointer">
                                 <TableCell>{project.projectNumber}</TableCell>
                                 <TableCell>{project.description}</TableCell>
                                 <TableCell>{project.clientName}</TableCell>
-                                <TableCell><Badge className={cn('uppercase', getStatusClass(project.status || ''))}>{project.status}</Badge></TableCell>
+                                <TableCell><Badge className={cn('uppercase', getStatusClass(project.status))}>{project.status?.replace('_', ' ')}</Badge></TableCell>
                                 <TableCell>
                                     {canManageProjects && (
                                         <div className="flex items-center gap-2" onClick={(e) => e.stopPropagation()}>

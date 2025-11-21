@@ -1,7 +1,6 @@
 'use client';
 
-import { Header } from '@/components/layout/header';
-import React, { useState } from 'react';
+import React, { useState, useEffect, useCallback } from 'react';
 import {
   LayoutDashboard,
   Users,
@@ -16,6 +15,8 @@ import {
   SidebarMenuItem,
   SidebarMenuButton,
   SidebarFooter,
+  SidebarInset,
+  SidebarTrigger
 } from '@/components/ui/sidebar';
 import Link from 'next/link';
 import { Icons } from '@/components/icons';
@@ -25,36 +26,119 @@ import { CustomerTabContent } from '@/components/customers/customer-tab-content'
 import { SettingsContent } from '@/components/settings/settings-content';
 import { Avatar, AvatarFallback } from '@/components/ui/avatar';
 import { Button } from '@/components/ui/button';
+import { type Project, type Vendor } from '@/lib/types';
+import { useRouter } from 'next/navigation';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 
-// Placeholder for auth context
-const useAuth = () => ({
-  user: {
-    email: 'admin@enggdesign.in',
-    initials: 'N',
-    permissions: {
-      canManageCustomers: true,
-      canManageUsers: true,
-    }
+// Mock user with full permissions since auth is removed
+const mockUser = {
+  email: 'admin@promaestro.app',
+  initials: 'A',
+  permissions: {
+    canManageCustomers: true,
+    canManageUsers: true,
+    canManageProjects: true,
+    canViewFinancials: true,
   }
-});
+};
 
 
-export default function DashboardPage() {
+export default function ProjectsPage() {
   const [activeSection, setActiveSection] = useState('dashboard');
-  const { user } = useAuth();
+  const [projects, setProjects] = useState<Project[]>([]);
+  const [vendors, setVendors] = useState<Vendor[]>([]);
+  const [isLoading, setIsLoading] = useState(true);
+  const router = useRouter();
+
+  const [sortBy, setSortBy] = useState<keyof Project | 'priority'>('priority');
+  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
+
+
+  const loadProjects = useCallback(() => {
+    try {
+      const storedProjects = localStorage.getItem("projects");
+      if (storedProjects) {
+        const parsedProjects = JSON.parse(storedProjects).map((p: any) => ({
+          ...p,
+          startDate: p.startDate ? new Date(p.startDate) : undefined,
+          activities: (p.activities || []).map((a:any) => ({...a, currentDueDate: new Date(a.currentDueDate)}))
+        }));
+        setProjects(parsedProjects);
+      } else {
+        setProjects([]); // No initial projects
+      }
+    } catch (error) {
+      console.error("Failed to load projects:", error);
+      setProjects([]);
+    }
+  }, []);
+
+  const loadVendors = useCallback(() => {
+    try {
+      const storedVendors = localStorage.getItem("vendors");
+      if (storedVendors) {
+        setVendors(JSON.parse(storedVendors));
+      } else {
+        setVendors([]); // No initial vendors
+      }
+    } catch (error) {
+      console.error("Failed to load vendors:", error);
+      setVendors([]);
+    }
+  }, []);
+
+
+  useEffect(() => {
+    setIsLoading(true);
+    loadProjects();
+    loadVendors();
+    setIsLoading(false);
+  }, [loadProjects, loadVendors]);
+
+  const handleProjectClick = (projectId: string) => {
+    router.push(`/projects/${projectId}`);
+  };
+
+  const handleSortChange = (field: keyof Project | 'priority', direction: 'asc' | 'desc') => {
+    setSortBy(field);
+    setSortDirection(direction);
+  };
+
 
   const renderContent = () => {
     switch (activeSection) {
       case 'dashboard':
-        return <DashboardContent userEmail={user.email} />;
+        return <DashboardContent 
+                  projects={projects}
+                  onProjectClick={handleProjectClick}
+                  onSortChange={handleSortChange}
+                  sortBy={sortBy}
+                  sortDirection={sortDirection}
+                  onProjectUpdate={loadProjects}
+                />;
       case 'projects':
-        return <ProjectsTabContent />;
+        return <ProjectsTabContent 
+                  projects={projects}
+                  isLoading={isLoading}
+                  loadProjects={loadProjects}
+                  canManageProjects={mockUser.permissions.canManageProjects}
+               />;
       case 'customers':
-        return <CustomerTabContent />;
+        return <CustomerTabContent 
+                  loadVendors={loadVendors}
+                  vendors={vendors}
+                />;
       case 'settings':
         return <SettingsContent />;
       default:
-        return <DashboardContent userEmail={user.email}/>;
+        return <DashboardContent 
+                  projects={projects}
+                  onProjectClick={handleProjectClick}
+                  onSortChange={handleSortChange}
+                  sortBy={sortBy}
+                  sortDirection={sortDirection}
+                  onProjectUpdate={loadProjects}
+                />;
     }
   };
   
@@ -64,7 +148,7 @@ export default function DashboardPage() {
         <SidebarHeader className="p-4">
           <Link href="/" className="flex items-center gap-2">
             <Icons.logo className="w-8 h-8 text-white" />
-            <span className="font-semibold text-lg text-sidebar-foreground group-data-[state=collapsed]:hidden">Project Planner</span>
+            <span className="font-semibold text-lg text-sidebar-foreground group-data-[state=collapsed]:hidden">ProMaestro</span>
           </Link>
         </SidebarHeader>
         <SidebarContent className="p-2">
@@ -91,7 +175,7 @@ export default function DashboardPage() {
                 <span className='group-data-[state=collapsed]:hidden'>Projects</span>
               </SidebarMenuButton>
             </SidebarMenuItem>
-            {user.permissions.canManageCustomers && (
+            {mockUser.permissions.canManageCustomers && (
               <SidebarMenuItem>
                 <SidebarMenuButton
                   onClick={() => setActiveSection('customers')}
@@ -104,7 +188,7 @@ export default function DashboardPage() {
                 </SidebarMenuButton>
               </SidebarMenuItem>
             )}
-            {user.permissions.canManageUsers && (
+            {mockUser.permissions.canManageUsers && (
               <SidebarMenuItem>
                 <SidebarMenuButton
                   onClick={() => setActiveSection('settings')}
@@ -122,20 +206,50 @@ export default function DashboardPage() {
         <SidebarFooter className='p-2 mt-auto'>
             <div className="flex items-center gap-2 group-data-[state=expanded]:border-t group-data-[state=expanded]:border-sidebar-border group-data-[state=expanded]:pt-2">
               <Avatar className="h-8 w-8">
-                <AvatarFallback>{user.initials}</AvatarFallback>
+                <AvatarFallback>{mockUser.initials}</AvatarFallback>
               </Avatar>
               <div className="flex flex-col group-data-[state=collapsed]:hidden">
-                  <Button variant='ghost' className='text-sidebar-foreground p-0 h-auto justify-start font-medium'>Logout</Button>
+                <span className="text-sm font-semibold">{mockUser.email}</span>
               </div>
             </div>
         </SidebarFooter>
       </Sidebar>
-        <div className="flex flex-1 flex-col">
-            <Header />
-            <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-auto">
-                {renderContent()}
-            </main>
-        </div>
+      <SidebarInset>
+        <header className="sticky top-0 z-30 flex h-14 items-center gap-4 border-b bg-background/80 px-4 backdrop-blur-sm sm:px-6">
+            <SidebarTrigger className="md:hidden"/>
+            <div className="w-full flex-1 flex items-center justify-between">
+              <div>
+                <h1 className="text-2xl font-semibold capitalize">{activeSection}</h1>
+              </div>
+               {activeSection === 'dashboard' && (
+                <div className="flex items-center gap-4">
+                  <span className="text-sm font-medium text-muted-foreground">Sort by:</span>
+                  <Select value={sortBy} onValueChange={(value) => handleSortChange(value as keyof Project, sortDirection)}>
+                    <SelectTrigger className="w-[140px]">
+                        <SelectValue placeholder="Sort projects" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="priority">Priority</SelectItem>
+                        <SelectItem value="projectNumber">Project Number</SelectItem>
+                    </SelectContent>
+                  </Select>
+                  <Select value={sortDirection} onValueChange={(value) => handleSortChange(sortBy, value as 'asc' | 'desc')}>
+                    <SelectTrigger className="w-[140px]">
+                        <SelectValue placeholder="Order" />
+                    </SelectTrigger>
+                    <SelectContent>
+                        <SelectItem value="asc">Ascending</SelectItem>
+                        <SelectItem value="desc">Descending</SelectItem>
+                    </SelectContent>
+                  </Select>
+                </div>
+              )}
+            </div>
+        </header>
+        <main className="flex-1 p-4 sm:p-6 lg:p-8 overflow-auto">
+            {renderContent()}
+        </main>
+      </SidebarInset>
     </div>
   );
 }

@@ -1,182 +1,132 @@
 'use client';
 
-import { ProjectCard } from "@/components/dashboard/project-card";
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/components/ui/select";
-import React, { useEffect, useMemo, useState } from "react";
-import { type Project } from '@/lib/types';
-import { Button } from "../ui/button";
-import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "../ui/dialog";
-import { TimesheetForm } from "./timesheet-form";
-import { HoursSummary } from "./hours-summary";
-import { useToast } from "@/hooks/use-toast";
-import { Card, CardContent, CardHeader, CardTitle } from "../ui/card";
+import React, { useMemo, useState } from 'react';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@/components/ui/card';
+import { Badge } from '@/components/ui/badge';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipProvider,
+  TooltipTrigger,
+} from '@/components/ui/tooltip';
+import { Button } from '@/components/ui/button';
+import { AlertCircle, MoreVertical, Clock, PieChart } from 'lucide-react';
+import { Progress } from '@/components/ui/progress';
+import { isAfter, isBefore, isEqual } from 'date-fns';
+import { type Project, type Priority, type TimeLog } from '@/lib/types';
+import { Dialog, DialogContent, DialogHeader, DialogTitle, DialogDescription } from '@/components/ui/dialog';
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from '@/components/ui/table';
+import { differenceInDays } from 'date-fns';
+import { HappinessBar } from './happiness-bar';
+import { DropdownMenu, DropdownMenuTrigger, DropdownMenuContent, DropdownMenuItem } from '@/components/ui/dropdown-menu';
+import { TimesheetForm } from './timesheet-form';
+import { HoursSummary } from './hours-summary';
+import { useToast } from '@/hooks/use-toast';
+import { cn } from '@/lib/utils';
 
-// Dummy data for now. In a real app, this would come from a database.
-const initialProjects: Project[] = [
-  {
-    id: '1',
-    projectNumber: "ED252631",
-    name: "3 Ta...",
-    priority: "Medium",
-    activities: [
-      { id: 'a1', name: 'Activity 1', status: 'DONE', currentDueDate: new Date('2024-07-01'), actualDate: new Date('2024-06-30') },
-      { id: 'a2', name: 'Activity 2', status: 'In Progress', currentDueDate: new Date('2024-08-01') },
-      { id: 'a3', name: 'Activity 3', status: 'To Do', currentDueDate: new Date('2024-08-15') },
-      { id: 'a4', name: 'Activity 4', status: 'To Do', currentDueDate: new Date('2024-07-10') }, // overdue
-      { id: 'a5', name: 'Activity 5', status: 'DONE', currentDueDate: new Date('2024-07-15'), actualDate: new Date('2024-07-16') },
-    ],
-    timeLogs: [],
-    description: "3 Ta...",
-    clientName: "Client A",
-    status: "In Progress"
-  },
-];
-
-
-export function DashboardContent({ userEmail }: { userEmail: string }) {
-  const [projects, setProjects] = useState<Project[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
-  const [sortBy, setSortBy] = useState<keyof Project | 'priority'>('priority');
-  const [sortDirection, setSortDirection] = useState<'asc' | 'desc'>('asc');
-  const [timesheetProject, setTimesheetProject] = useState<Project | null>(null);
-  const [summaryProject, setSummaryProject] = useState<Project | null>(null);
-  const { toast } = useToast();
-  
-  const onProjectUpdate = () => {
-    // This function will re-fetch data in the future
-    const storedProjects = localStorage.getItem("projects");
-    if (storedProjects) {
-        setProjects(JSON.parse(storedProjects));
-    }
-  };
-
-  useEffect(() => {
-    try {
-      const storedProjects = localStorage.getItem("projects");
-      if (storedProjects) {
-        setProjects(JSON.parse(storedProjects));
-      } else {
-        localStorage.setItem("projects", JSON.stringify(initialProjects));
-        setProjects(initialProjects);
-      }
-    } catch (error) {
-      console.error("Failed to access local storage or parse projects:", error);
-      setProjects(initialProjects);
-    } finally {
-      setIsLoading(false);
-    }
-  }, []);
-
-  const sortedProjects = useMemo(() => {
-    const priorityOrder: Record<Project['priority'], number> = { 'High': 1, 'Medium': 2, 'Low': 3 };
-    return [...projects].sort((a, b) => {
-        let valA, valB;
-        if (sortBy === 'priority') {
-            valA = priorityOrder[a.priority || 'Medium'];
-            valB = priorityOrder[b.priority || 'Medium'];
+// This is a mock DB call
+const db = {
+    saveProject: async (project: Project) => {
+        const projects = JSON.parse(localStorage.getItem('projects') || '[]');
+        const index = projects.findIndex((p: Project) => p.id === project.id);
+        if (index > -1) {
+            projects[index] = project;
         } else {
-            valA = a[sortBy as keyof Project];
-            valB = b[sortBy as keyof Project];
+            projects.push(project);
         }
+        localStorage.setItem('projects', JSON.stringify(projects));
+        return project;
+    }
+}
 
-        let comparison = 0;
-        if (valA > valB) {
-            comparison = 1;
-        } else if (valA < valB) {
-            comparison = -1;
+const getPriorityBadgeVariant = (priority: Priority) => {
+    switch (priority) {
+        case 'High': return 'destructive';
+        case 'Medium': return 'secondary';
+        case 'Low': return 'outline';
+        default: return 'outline';
+    }
+};
+
+export const DashboardContent = ({ projects, onProjectClick, onSortChange, sortBy, sortDirection, onProjectUpdate }: { 
+    projects: Project[]; 
+    onProjectClick: (id: string) => void;
+    onSortChange: (field: keyof Project | 'priority', direction: 'asc' | 'desc') => void;
+    sortBy: keyof Project | 'priority';
+    sortDirection: 'asc' | 'desc';
+    onProjectUpdate: () => void;
+}) => {
+    const { toast } = useToast();
+    const [overdueProject, setOverdueProject] = useState<Project | null>(null);
+    const [timesheetProject, setTimesheetProject] = useState<Project | null>(null);
+    const [summaryProject, setSummaryProject] = useState<Project | null>(null);
+
+    // Mock user for permissions
+    const user = {
+        id: 'mock-user-id',
+        permissions: {
+            canViewFinancials: true,
         }
-        return sortDirection === 'asc' ? comparison : -comparison;
-    });
-  }, [projects, sortBy, sortDirection]);
+    };
 
-  const handleSaveTimeLog = async (projectId: string, timeLog: any) => {
-      const project = projects.find(p => p.id === projectId);
-      if (!project) return;
-      
-      const newTimeLog = {
-          ...timeLog,
-          id: crypto.randomUUID(),
-          userId: 'mock-user-id',
-      };
 
-      const updatedTimeLogs = [...(project.timeLogs || []), newTimeLog];
-      const updatedProject = { ...project, timeLogs: updatedTimeLogs };
+    const sortedProjects = useMemo(() => {
+        const priorityOrder: Record<string, number> = { 'High': 1, 'Medium': 2, 'Low': 3 };
+        return [...projects].sort((a, b) => {
+            let valA, valB;
+            if (sortBy === 'priority') {
+                valA = priorityOrder[a.priority || 'Medium'];
+                valB = priorityOrder[b.priority || 'Medium'];
+            } else {
+                valA = a[sortBy as keyof Project];
+                valB = b[sortBy as keyof Project];
+            }
 
-      const updatedProjects = projects.map(p => p.id === projectId ? updatedProject : p);
-      localStorage.setItem("projects", JSON.stringify(updatedProjects));
-      setProjects(updatedProjects);
-      
-      toast({ title: "Timesheet updated!" });
-      setTimesheetProject(null);
-  };
+            let comparison = 0;
+            if (valA > valB) {
+                comparison = 1;
+            } else if (valA < valB) {
+                comparison = -1;
+            }
+            return sortDirection === 'asc' ? comparison : -comparison;
+        });
+    }, [projects, sortBy, sortDirection]);
 
-  if (isLoading) {
-    return (
-      <div className="space-y-6">
-        <p>Loading projects...</p>
-      </div>
-    );
-  }
+    const handleSaveTimeLog = async (projectId: string, timeLog: Omit<TimeLog, 'id' | 'userId'>) => {
+        if (!user) return;
+        
+        const project = projects.find(p => p.id === projectId);
+        if (!project) return;
+        
+        const newTimeLog: TimeLog = {
+            ...timeLog,
+            id: crypto.randomUUID(),
+            userId: user.id,
+        };
 
-  return (
-    <>
-      <Dialog open={!!timesheetProject} onOpenChange={(isOpen) => !isOpen && setTimesheetProject(null)}>
-          <DialogContent>
-              <DialogHeader>
-                  <DialogTitle>Fill Timesheet for {timesheetProject?.projectNumber}</DialogTitle>
-                  <DialogDescription>Log the hours you've worked on this project.</DialogDescription>
-              </DialogHeader>
-              <TimesheetForm 
-                  onSave={(log) => handleSaveTimeLog(timesheetProject!.id, log)}
-                  onCancel={() => setTimesheetProject(null)}
-              />
-          </DialogContent>
-      </Dialog>
-      
-      <Dialog open={!!summaryProject} onOpenChange={(isOpen) => !isOpen && setSummaryProject(null)}>
-          <DialogContent>
-              <DialogHeader>
-                  <DialogTitle>Hours Summary for {summaryProject?.projectNumber}</DialogTitle>
-                  <DialogDescription>A comparison of projected vs. actual hours logged.</DialogDescription>
-              </DialogHeader>
-              <HoursSummary project={summaryProject} />
-          </DialogContent>
-      </Dialog>
+        const updatedTimeLogs = [...(project.timeLogs || []), newTimeLog];
+        const updatedProject = { ...project, timeLogs: updatedTimeLogs };
 
-      <div className="space-y-6">
-        <div className="flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4">
-          <div>
-            <h1 className="text-3xl font-bold tracking-tight">Welcome Back,</h1>
-            <p className="text-2xl font-bold text-muted-foreground">{userEmail}!</p>
-            <p className="text-muted-foreground mt-2">
-              Here's a quick overview of your projects.
-            </p>
-          </div>
-          <div className="flex items-center gap-4">
-              <span className="text-sm font-medium text-muted-foreground">Sort by:</span>
-              <Select value={sortBy} onValueChange={(value) => setSortBy(value as keyof Project)}>
-                <SelectTrigger className="w-[140px]">
-                    <SelectValue placeholder="Sort projects" />
-                </SelectTrigger>
-                <SelectContent>
-                    <SelectItem value="priority">Priority</SelectItem>
-                    <SelectItem value="projectNumber">Project Number</SelectItem>
-                </SelectContent>
-              </Select>
-              <Select value={sortDirection} onValueChange={(value) => setSortDirection(value as 'asc' | 'desc')}>
-                <SelectTrigger className="w-[140px]">
-                    <SelectValue placeholder="Order" />
-                </SelectTrigger>
-                <SelectContent>
-                    <SelectItem value="asc">Ascending</SelectItem>
-                    <SelectItem value="desc">Descending</SelectItem>
-                </SelectContent>
-              </Select>
-          </div>
-        </div>
+        try {
+            await db.saveProject(updatedProject);
+            toast({ title: "Timesheet updated!" });
+            setTimesheetProject(null);
+            onProjectUpdate();
+        } catch (error) {
+            console.error("Failed to save time log:", error);
+            toast({ variant: 'destructive', title: "Error saving timesheet" });
+        }
+    };
 
-        {projects.length === 0 ? (
-           <div className="text-center text-muted-foreground p-8">
+    if (projects.length === 0) {
+        return (
+            <div className="text-center text-muted-foreground p-8">
                 <Card>
                     <CardHeader>
                         <CardTitle>Welcome to your Project Planner!</CardTitle>
@@ -187,19 +137,155 @@ export function DashboardContent({ userEmail }: { userEmail: string }) {
                     </CardContent>
                 </Card>
             </div>
-        ) : (
-          <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
-            {sortedProjects.map((project) => (
-              <ProjectCard 
-                key={project.id} 
-                project={project}
-                onTimesheetClick={() => setTimesheetProject(project)}
-                onSummaryClick={() => setSummaryProject(project)}
-              />
-            ))}
-          </div>
-        )}
-      </div>
-    </>
-  );
-}
+        );
+    }
+
+    return (
+        <>
+        <Dialog open={!!overdueProject} onOpenChange={(isOpen) => !isOpen && setOverdueProject(null)}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Overdue Activities for {overdueProject?.projectNumber}</DialogTitle>
+                </DialogHeader>
+                <Table>
+                    <TableHeader>
+                        <TableRow>
+                            <TableHead>Activity</TableHead>
+                            <TableHead>Days Overdue</TableHead>
+                        </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                        {overdueProject?.activities
+                            .filter(a => a.status !== 'DONE' && isBefore(new Date(a.currentDueDate), new Date()))
+                            .map(a => (
+                                <TableRow key={a.id}>
+                                    <TableCell>{a.name}</TableCell>
+                                    <TableCell>{differenceInDays(new Date(), new Date(a.currentDueDate))}</TableCell>
+                                </TableRow>
+                            ))
+                        }
+                    </TableBody>
+                </Table>
+            </DialogContent>
+        </Dialog>
+
+        <Dialog open={!!timesheetProject} onOpenChange={(isOpen) => !isOpen && setTimesheetProject(null)}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Fill Timesheet for {timesheetProject?.projectNumber}</DialogTitle>
+                    <DialogDescription>Log the hours you've worked on this project.</DialogDescription>
+                </DialogHeader>
+                <TimesheetForm 
+                    onSave={(log) => handleSaveTimeLog(timesheetProject!.id, log)}
+                    onCancel={() => setTimesheetProject(null)}
+                />
+            </DialogContent>
+        </Dialog>
+        
+        <Dialog open={!!summaryProject} onOpenChange={(isOpen) => !isOpen && setSummaryProject(null)}>
+            <DialogContent>
+                <DialogHeader>
+                    <DialogTitle>Hours Summary for {summaryProject?.projectNumber}</DialogTitle>
+                    <DialogDescription>A comparison of projected vs. actual hours logged.</DialogDescription>
+                </DialogHeader>
+                <HoursSummary project={summaryProject} />
+            </DialogContent>
+        </Dialog>
+
+        <div className="grid gap-6 md:grid-cols-2 xl:grid-cols-3 2xl:grid-cols-4">
+            {sortedProjects.map(project => {
+                const totalActivities = project.activities.length;
+                const completedActivities = project.activities.filter(a => a.status === 'DONE');
+                const progress = totalActivities > 0 ? (completedActivities.length / totalActivities) * 100 : 0;
+                
+                const onTimeActivities = completedActivities.filter(a => {
+                    const actual = a.actualDate ? new Date(a.actualDate) : null;
+                    const expected = a.currentDueDate ? new Date(a.currentDueDate) : null;
+                    return actual && expected && (isBefore(actual, expected) || isEqual(actual, expected));
+                }).length;
+                
+                const onTimePercentage = completedActivities.length > 0 ? (onTimeActivities / completedActivities.length) * 100 : 100;
+                const hasCompletedActivities = completedActivities.length > 0;
+                const isFutureProject = project.activities.every(a => isAfter(new Date(a.currentDueDate), new Date()));
+                const showHappiness = hasCompletedActivities && !isFutureProject;
+
+                const overdueActivities = project.activities.filter(a => a.status !== 'DONE' && isBefore(new Date(a.currentDueDate), new Date()));
+
+                return (
+                    <Card key={project.id} className="flex flex-col group transition-all hover:shadow-lg hover:-translate-y-1 bg-gradient-to-br from-card to-background/30">
+                        <CardHeader>
+                            <div className="flex items-start justify-between">
+                                <div className="cursor-pointer flex-1 min-w-0" onClick={() => onProjectClick(project.id)}>
+                                    <CardTitle className="truncate group-hover:text-primary transition-colors">{project.description}</CardTitle>
+                                    <CardDescription>{project.projectNumber}</CardDescription>
+                                </div>
+                                <div className="flex items-center gap-2 ml-4">
+                                    <Badge variant={getPriorityBadgeVariant(project.priority || 'Medium')}>{project.priority || 'Medium'}</Badge>
+                                    <DropdownMenu>
+                                        <DropdownMenuTrigger asChild>
+                                            <Button variant="ghost" size="icon" onClick={(e) => e.stopPropagation()} className="h-8 w-8">
+                                                <MoreVertical className="h-5 w-5" />
+                                            </Button>
+                                        </DropdownMenuTrigger>
+                                        <DropdownMenuContent align="end" onClick={(e) => e.stopPropagation()}>
+                                            <DropdownMenuItem onSelect={() => setTimesheetProject(project)}>
+                                                <Clock className="mr-2 h-4 w-4" />
+                                                Fill Timesheet
+                                            </DropdownMenuItem>
+                                            {user?.permissions?.canViewFinancials && (
+                                                <DropdownMenuItem onSelect={() => setSummaryProject(project)}>
+                                                    <PieChart className="mr-2 h-4 w-4" />
+                                                    View Hours
+                                                </DropdownMenuItem>
+                                            )}
+                                        </DropdownMenuContent>
+                                    </DropdownMenu>
+                                </div>
+                            </div>
+                             {overdueActivities.length > 0 && (
+                                <TooltipProvider>
+                                    <Tooltip>
+                                        <TooltipTrigger asChild>
+                                             <Button variant="link" size="sm" className="text-destructive px-0 h-auto flex items-center gap-1" onClick={(e) => { e.stopPropagation(); setOverdueProject(project);}}>
+                                                <AlertCircle className="h-4 w-4" />
+                                                <span>{overdueActivities.length} overdue activities</span>
+                                            </Button>
+                                        </TooltipTrigger>
+                                        <TooltipContent>
+                                            <p>Click to see details</p>
+                                        </TooltipContent>
+                                    </Tooltip>
+                                </TooltipProvider>
+                            )}
+                        </CardHeader>
+                        <CardContent className="space-y-4 flex-grow cursor-pointer" onClick={() => onProjectClick(project.id)}>
+                            <div>
+                                <div className="flex justify-between items-center text-sm text-muted-foreground mb-2">
+                                    <span>Progress</span>
+                                    <span>{Math.round(progress)}%</span>
+                                </div>
+                                <Progress value={progress} />
+                                <div className="text-xs text-muted-foreground mt-1">
+                                    {completedActivities.length} of {totalActivities} activities completed
+                                </div>
+                            </div>
+                             {showHappiness && (
+                                <div>
+                                    <div className="flex justify-between items-center text-sm text-muted-foreground mb-2">
+                                        <span>Client Happiness</span>
+                                        <span>{Math.round(onTimePercentage)}%</span>
+                                    </div>
+                                    <HappinessBar percentage={onTimePercentage} />
+                                    <p className="text-xs text-muted-foreground mt-1">
+                                        Based on on-time delivery of completed tasks.
+                                    </p>
+                                </div>
+                             )}
+                        </CardContent>
+                    </Card>
+                );
+            })}
+        </div>
+        </>
+    );
+};

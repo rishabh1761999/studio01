@@ -13,22 +13,35 @@ import { Separator } from '@/components/ui/separator';
 import { Download, Upload } from 'lucide-react';
 import { useToast } from '@/hooks/use-toast';
 
+
+const db = {
+    exportData: async () => {
+        const dataToExport: Record<string, any> = {};
+        const keys = ['projects', 'vendors', 'users', 'organizationProfile'];
+        keys.forEach(key => {
+            const item = localStorage.getItem(key);
+            if (item) {
+                dataToExport[key] = JSON.parse(item);
+            }
+        });
+        return JSON.stringify(dataToExport, null, 2);
+    },
+    importData: async (jsonString: string) => {
+        const importedData = JSON.parse(jsonString);
+        localStorage.clear();
+        Object.keys(importedData).forEach(key => {
+            localStorage.setItem(key, JSON.stringify(importedData[key]));
+        });
+    }
+}
+
 export const DataManagementTabContent = () => {
     const importFileInputRef = React.useRef<HTMLInputElement>(null);
     const { toast } = useToast();
 
     const handleExport = async () => {
         try {
-          const dataToExport: Record<string, any> = {};
-          const keys = ['projects', 'vendors', 'users', 'organizationProfile'];
-          keys.forEach(key => {
-            const item = localStorage.getItem(key);
-            if(item) {
-                dataToExport[key] = JSON.parse(item);
-            }
-          });
-
-          const data = JSON.stringify(dataToExport, null, 2);
+          const data = await db.exportData();
           const blob = new Blob([data], { type: 'application/json' });
           const url = URL.createObjectURL(blob);
           const a = document.createElement('a');
@@ -53,15 +66,7 @@ export const DataManagementTabContent = () => {
         reader.onload = async (e) => {
           try {
             const jsonString = e.target?.result as string;
-            const importedData = JSON.parse(jsonString);
-            
-            // This is a destructive import
-            localStorage.clear();
-
-            Object.keys(importedData).forEach(key => {
-                localStorage.setItem(key, JSON.stringify(importedData[key]));
-            });
-
+            await db.importData(jsonString);
             toast({ title: "Data imported successfully! Reloading..." });
             
             setTimeout(() => {

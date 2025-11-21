@@ -25,10 +25,18 @@ import { AlertDialog, AlertDialogTrigger } from '@/components/ui/alert-dialog';
 import { DeleteConfirmationDialog } from '@/components/shared/delete-confirmation-dialog';
 import { Edit, PlusCircle, Trash2 } from 'lucide-react';
 
-const initialUsers: User[] = [
-    { id: '1', username: 'admin', password: 'password', role: 'Admin', permissions: { canManageCustomers: true, canManageProjects: true, canManageUsers: true, canViewFinancials: true } },
-    { id: '2', username: 'member', password: 'password', role: 'Member', permissions: { canManageCustomers: true, canManageProjects: true, canManageUsers: false, canViewFinancials: false } }
-];
+const db = {
+    getAllUsers: async (): Promise<User[]> => {
+        const storedUsers = localStorage.getItem('users');
+        return storedUsers ? JSON.parse(storedUsers) : [];
+    },
+    deleteUser: async (userId: string): Promise<void> => {
+        let users: User[] = await db.getAllUsers();
+        users = users.filter(u => u.id !== userId);
+        localStorage.setItem('users', JSON.stringify(users));
+    }
+}
+
 
 export const UsersTabContent = () => {
     const [users, setUsers] = useState<User[]>([]);
@@ -36,13 +44,18 @@ export const UsersTabContent = () => {
     const [selectedUser, setSelectedUser] = useState<User | null>(null);
     const { toast } = useToast();
 
-    const loadUsers = useCallback(() => {
-        const storedUsers = localStorage.getItem('users');
-        if (storedUsers) {
-            setUsers(JSON.parse(storedUsers));
-        } else {
+    const loadUsers = useCallback(async () => {
+        const userList = await db.getAllUsers();
+        if (userList.length === 0) {
+            // Initialize with default users if local storage is empty
+            const initialUsers: User[] = [
+                { id: '1', username: 'admin', password: 'password', role: 'Admin', permissions: { canManageCustomers: true, canManageProjects: true, canManageUsers: true, canViewFinancials: true } },
+                { id: '2', username: 'member', password: 'password', role: 'Member', permissions: { canManageCustomers: true, canManageProjects: true, canManageUsers: false, canViewFinancials: false } }
+            ];
             localStorage.setItem('users', JSON.stringify(initialUsers));
             setUsers(initialUsers);
+        } else {
+            setUsers(userList);
         }
     }, []);
 
@@ -62,31 +75,18 @@ export const UsersTabContent = () => {
 
     const handleDelete = async (userId: string) => {
         try {
-            const updatedUsers = users.filter(u => u.id !== userId);
-            localStorage.setItem('users', JSON.stringify(updatedUsers));
-            setUsers(updatedUsers);
+            await db.deleteUser(userId);
             toast({ title: "User deleted successfully." });
+            loadUsers();
         } catch (error) {
             toast({ variant: 'destructive', title: "Error deleting user." });
         }
     };
     
-    const onFormSave = (savedUser: User) => {
-        const isNew = !users.some(u => u.id === savedUser.id);
-        let updatedUsers;
-        const userToSave = { ...savedUser, id: savedUser.id || crypto.randomUUID() };
-
-        if (isNew) {
-            updatedUsers = [...users, userToSave];
-        } else {
-            updatedUsers = users.map(u => u.id === userToSave.id ? userToSave : u);
-        }
-        localStorage.setItem('users', JSON.stringify(updatedUsers));
-        setUsers(updatedUsers);
-        
+    const onFormSave = () => {
         setIsFormOpen(false);
         setSelectedUser(null);
-        toast({ title: `User ${isNew ? 'created' : 'updated'}!` });
+        loadUsers();
     };
 
     return (
